@@ -20,6 +20,8 @@ NS_ASSUME_NONNULL_BEGIN
 + (UIViewController *)dialerThemeController;
 // MobileGestalt, CacheExtra, Config Tweaks and NeoSpring Respring.
 + (UIViewController *)tweaksController;
+// AirLift tools (Apple Wallet, Call Recording Silence, Feature Flags) with pluggable pairing.
++ (UIViewController *)airliftController;
 // What M7C10 is made of, with credits.
 + (UIViewController *)aboutController;
 // A .3105 or .tendies file opened with M7C10: the screen to show and, when a

@@ -1302,3 +1302,4 @@
 "Replace Existing Files is off. Reload the page." = "“Substituir arquivos existentes” está desativado. Recarregue a página.";
 "Drop files here or use Upload Files. A file with the same name is replaced; the old one is kept in File Backups on the device." = "Solte arquivos aqui ou use “Enviar arquivos”. Um arquivo com o mesmo nome é substituído; o antigo fica guardado em “Backups de arquivos” no dispositivo.";
 "Allow Uploads: the browser can add files to this folder and its subfolders. Replace Existing Files is on: an upload replaces the file with the same name, and the old file is kept in File Backups. Folders are never replaced, and nothing is deleted." = "Permitir envios: o navegador pode adicionar arquivos a esta pasta e às subpastas. “Substituir arquivos existentes” está ativado: um envio substitui o arquivo com o mesmo nome, e o antigo fica guardado em “Backups de arquivos”. Pastas nunca são substituídas, e nada é apagado.";
+"VPN Data" = "VPN Data";

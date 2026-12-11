@@ -124,10 +124,11 @@ xcrun --sdk iphoneos clang -fobjc-arc -fmodules -fmodules-cache-path="$OUT/Modul
     -miphoneos-version-min="$MINIMUM_IOS_VERSION" \
     -isysroot "$SDK" -Wall -Wextra -Werror -O2 ${WQ_EXTRA_CFLAGS:-} \
     -framework UIKit -framework Foundation -framework Security -framework UniformTypeIdentifiers -framework JavaScriptCore \
-    -framework SwiftUI -framework Combine -framework CryptoKit -framework WebKit -I. \
-    M7C/Host/M7CAccess.m M7C/Host/M7CStyle.m "$M7C_OBJECT" "$OUT/wallpaper_zip.o" \
+    -framework SwiftUI -framework Combine -framework CryptoKit -framework WebKit -framework Network -framework SystemConfiguration -I. \
+    M7C/Host/M7CAccess.m M7C/Host/M7CAirliftBridge.m M7C/Host/M7CStyle.m "$M7C_OBJECT" "$OUT/wallpaper_zip.o" \
     WQCore.m WQAccess.m WQMCMBridge.m WQScanTask.m WQLocalization.m WQLaunchServices.m WQUI.m WQSharing.m WQApps.m WQCache.m WQPlistEditor.m WQHexViewer.m WQSQLiteViewer.m WQSQLiteSave.m WQHealth.m WQTrash.m WQArchive.m WQSyntax.m WQMediaStream.m WQWebServer.m WQTheme.m WQInspector.m WQShortcuts.m WQCrash.m main.m "$SWIFT_OBJECT" \
-    -L "$SDK/usr/lib/swift" -Xlinker -rpath -Xlinker /usr/lib/swift -lsqlite3 -lz -o "$APP/WQFiles"
+    vendor/AirliftFFI/ios-arm64/libairlift_ffi.a \
+    -L "$SDK/usr/lib/swift" -Xlinker -rpath -Xlinker /usr/lib/swift -Xlinker -export_dynamic -Xlinker -u -Xlinker _ALGetGrappaToken -lsqlite3 -lz -liconv -lresolv -o "$APP/WQFiles"
 cp Info.plist "$APP/Info.plist"
 # What the Shortcuts app reads to list the actions: without this folder in the
 # app, the Swift code is there but no action shows up.
@@ -191,6 +192,10 @@ fi
 if compgen -G "$ROOT/RELEASE_NOTES_*.md" >/dev/null; then
     mkdir -p "$APP/ReleaseNotes"
     cp "$ROOT"/RELEASE_NOTES_*.md "$APP/ReleaseNotes/"
+fi
+if [[ -d "$ROOT/Resources/AirLift" ]]; then
+    mkdir -p "$APP/AirLiftResources"
+    cp -R "$ROOT/Resources/AirLift/." "$APP/AirLiftResources/"
 fi
 plutil -convert binary1 "$APP/Info.plist"
 codesign -f -s - --entitlements entitlements.plist "$APP"

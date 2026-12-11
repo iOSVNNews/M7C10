@@ -1302,3 +1302,4 @@
 "Replace Existing Files is off. Reload the page." = "«Заменять существующие файлы» выключено. Перезагрузите страницу.";
 "Drop files here or use Upload Files. A file with the same name is replaced; the old one is kept in File Backups on the device." = "Перетащите файлы сюда или используйте «Загрузить файлы». Файл с тем же именем заменяется; старый сохраняется в «Резервные копии файлов» на устройстве.";
 "Allow Uploads: the browser can add files to this folder and its subfolders. Replace Existing Files is on: an upload replaces the file with the same name, and the old file is kept in File Backups. Folders are never replaced, and nothing is deleted." = "Разрешить загрузку: браузер может добавлять файлы в эту папку и её подпапки. «Заменять существующие файлы» включено: загруженный файл заменяет файл с тем же именем, а старый сохраняется в «Резервные копии файлов». Папки никогда не заменяются, и ничего не удаляется.";
+"VPN Data" = "VPN Data";

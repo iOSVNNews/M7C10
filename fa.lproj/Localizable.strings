@@ -1302,3 +1302,4 @@
 "Replace Existing Files is off. Reload the page." = "«جایگزینی فایل‌های موجود» خاموش است. صفحه را دوباره بارگیری کنید.";
 "Drop files here or use Upload Files. A file with the same name is replaced; the old one is kept in File Backups on the device." = "فایل‌ها را اینجا رها کنید یا از «بارگذاری فایل‌ها» استفاده کنید. فایلی با همان نام جایگزین می‌شود؛ نسخهٔ قدیمی در «نسخه‌های پشتیبان فایل» روی دستگاه نگه داشته می‌شود.";
 "Allow Uploads: the browser can add files to this folder and its subfolders. Replace Existing Files is on: an upload replaces the file with the same name, and the old file is kept in File Backups. Folders are never replaced, and nothing is deleted." = "اجازهٔ بارگذاری: مرورگر می‌تواند به این پوشه و زیرپوشه‌هایش فایل اضافه کند. «جایگزینی فایل‌های موجود» روشن است: فایل بارگذاری‌شده جایگزین فایل هم‌نام می‌شود و فایل قدیمی در «نسخه‌های پشتیبان فایل» نگه داشته می‌شود. پوشه‌ها هرگز جایگزین نمی‌شوند و چیزی حذف نمی‌شود.";
+"VPN Data" = "VPN Data";

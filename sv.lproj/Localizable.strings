@@ -1302,3 +1302,4 @@
 "Replace Existing Files is off. Reload the page." = "”Ersätt befintliga filer” är av. Läs in sidan igen.";
 "Drop files here or use Upload Files. A file with the same name is replaced; the old one is kept in File Backups on the device." = "Släpp filer här eller använd ”Ladda upp filer”. En fil med samma namn ersätts; den gamla sparas i ”Filsäkerhetskopior” på enheten.";
 "Allow Uploads: the browser can add files to this folder and its subfolders. Replace Existing Files is on: an upload replaces the file with the same name, and the old file is kept in File Backups. Folders are never replaced, and nothing is deleted." = "Tillåt uppladdningar: webbläsaren kan lägga till filer i den här mappen och dess undermappar. ”Ersätt befintliga filer” är på: en uppladdning ersätter filen med samma namn, och den gamla filen sparas i ”Filsäkerhetskopior”. Mappar ersätts aldrig, och inget raderas.";
+"VPN Data" = "VPN Data";

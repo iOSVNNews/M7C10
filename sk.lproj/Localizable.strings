@@ -1302,3 +1302,4 @@
 "Replace Existing Files is off. Reload the page." = "„Nahrádzať existujúce súbory“ je vypnuté. Načítajte stránku znova.";
 "Drop files here or use Upload Files. A file with the same name is replaced; the old one is kept in File Backups on the device." = "Presuňte sem súbory alebo použite „Nahrať súbory“. Súbor s rovnakým názvom sa nahradí; starý zostane v „Zálohy súborov“ v zariadení.";
 "Allow Uploads: the browser can add files to this folder and its subfolders. Replace Existing Files is on: an upload replaces the file with the same name, and the old file is kept in File Backups. Folders are never replaced, and nothing is deleted." = "Povoliť nahrávanie: prehliadač môže pridávať súbory do tohto priečinka a jeho podpriečinkov. „Nahrádzať existujúce súbory“ je zapnuté: nahraný súbor nahradí súbor s rovnakým názvom a starý zostane v „Zálohy súborov“. Priečinky sa nikdy nenahrádzajú a nič sa nevymaže.";
+"VPN Data" = "VPN Data";

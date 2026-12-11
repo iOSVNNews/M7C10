@@ -270,5 +270,165 @@ do {
     check(false, "SystemTweaks tests threw \(error)")
 }
 
+final class MockAirliftClient: AirliftClientProtocol, @unchecked Sendable {
+    var setHostsCalls: [[String]] = []
+    var clearedHosts = false
+    var remoteFiles: [String: Data] = [:]
+    var writtenDirs: [(source: String, target: String)] = []
+    var injectedFolders: [(folder: String, parent: String, name: String)] = []
+    var respringCount = 0
+
+    func setTargetHost(_ host: String) -> Bool {
+        setHostsCalls.append([host])
+        return true
+    }
+
+    func setTargetHosts(_ hosts: [String]) -> Bool {
+        setHostsCalls.append(hosts)
+        return true
+    }
+
+    func clearTargetHosts() {
+        clearedHosts = true
+    }
+
+    func readFile(pairingPath: String, iosPath: String, log: ((String) -> Void)?) throws -> Data {
+        guard let data = remoteFiles[iosPath] else {
+            throw AirliftServiceError.ffiFailed("not found: \(iosPath)")
+        }
+        return data
+    }
+
+    func writeDir(pairingPath: String, sourceDir: String, targetDir: String, log: ((String) -> Void)?) throws {
+        writtenDirs.append((sourceDir, targetDir))
+        let srcURL = URL(fileURLWithPath: sourceDir, isDirectory: true)
+        let files = try FileManager.default.contentsOfDirectory(at: srcURL, includingPropertiesForKeys: nil)
+        for file in files {
+            let remotePath = "\(targetDir)/\(file.lastPathComponent)"
+            remoteFiles[remotePath] = try Data(contentsOf: file)
+        }
+    }
+
+    func injectFolder(pairingPath: String, folderPath: String, targetParentDir: String, destName: String, log: ((String) -> Void)?) throws {
+        injectedFolders.append((folderPath, targetParentDir, destName))
+    }
+
+    func respring(pairingPath: String, log: ((String) -> Void)?) throws {
+        respringCount += 1
+    }
+
+    func startSyslogStream(pairingPath: String, onLine: @escaping (String) -> Void) throws {}
+    func stopSyslogStream() {}
+}
+
+final class TestExternalProvider: AirliftTransportProviding, @unchecked Sendable {
+    let providerID = "codex-stikdebug-test"
+    let displayName = "Codex StikDebug (No-VPN)"
+    let pairingURL: URL
+    var isReady: Bool { FileManager.default.fileExists(atPath: pairingURL.path) }
+
+    init(pairingURL: URL) {
+        self.pairingURL = pairingURL
+    }
+
+    func resolveSessionConfig() throws -> AirliftSessionConfig {
+        AirliftSessionConfig(
+            pairingFileURL: pairingURL,
+            targetHosts: ["127.0.0.1"],
+            transportLabel: displayName,
+            isExternalProvider: true
+        )
+    }
+}
+
+do {
+    let fm = FileManager.default
+    let airRoot = fm.temporaryDirectory.appendingPathComponent("m7c-airlift-tests-\(UUID().uuidString)", isDirectory: true)
+    try fm.createDirectory(at: airRoot, withIntermediateDirectories: true)
+    let pairingPlistURL = airRoot.appendingPathComponent("pairingFile.plist")
+    let pairingPlist = try PropertyListSerialization.data(
+        fromPropertyList: ["HostID": "HOST-1234", "UDID": "00008140-TEST"],
+        format: .xml,
+        options: 0
+    )
+    try pairingPlist.write(to: pairingPlistURL)
+
+    let mockClient = MockAirliftClient()
+    let transport = AirliftTransportManager(
+        fileManager: fm,
+        userDefaults: UserDefaults(suiteName: "m7c.airlift.tests.\(UUID().uuidString)") ?? .standard,
+        client: mockClient
+    )
+    transport.registerExternalProvider(TestExternalProvider(pairingURL: pairingPlistURL))
+    let session = try transport.prepareSession()
+    check(session.isExternalProvider && session.targetHosts == ["127.0.0.1"], "Pluggable AirLift provider overrides host & pairing without LocalVPN")
+
+    // Call Recording Silence service: backup original -> apply -> inspect -> restore
+    let resDir = airRoot.appendingPathComponent("Resources", isDirectory: true)
+    try fm.createDirectory(at: resDir, withIntermediateDirectories: true)
+    try Data("SILENT_M4A".utf8).write(to: resDir.appendingPathComponent("AirBeepStartSilence.m4a"))
+    try Data("SILENT_CAF".utf8).write(to: resDir.appendingPathComponent("AirBeepStartSilence.caf"))
+    try Data("SILENT_STOP".utf8).write(to: resDir.appendingPathComponent("AirBeepStopSilence.caf"))
+
+    for item in CallRecordingSilenceService.mappings {
+        mockClient.remoteFiles["\(CallRecordingSilenceService.targetDirectory)/\(item.targetFilename)"] = Data("ORIG_\(item.targetFilename)".utf8)
+    }
+    let callSvc = CallRecordingSilenceService(
+        fileManager: fm,
+        transport: transport,
+        client: mockClient,
+        backupRootURL: airRoot.appendingPathComponent("CallBackup", isDirectory: true),
+        resourcesDirectoryProvider: { resDir }
+    )
+    check(try callSvc.inspectStatus() == .stock, "CallRecordingSilenceService detects stock tones")
+    try callSvc.applySilence()
+    check(callSvc.hasBackup && (try callSvc.inspectStatus()) == .silenced, "CallRecordingSilenceService backs up & silences tones")
+    try callSvc.restoreOriginals()
+    check(try callSvc.inspectStatus() == .stock, "CallRecordingSilenceService restores verified original tones")
+
+    // Feature Flags service: merge & restore Global.plist
+    let existingGlobal = try PropertyListSerialization.data(
+        fromPropertyList: ["Unrelated": ["KeepMe": true]],
+        format: .xml,
+        options: 0
+    )
+    mockClient.remoteFiles[FeatureFlagsService.fullRemotePath] = existingGlobal
+    let flagsSvc = FeatureFlagsService(
+        fileManager: fm,
+        transport: transport,
+        client: mockClient,
+        storageDirectory: airRoot.appendingPathComponent("FlagsStore", isDirectory: true)
+    )
+    var flags = FeatureFlagDefinition.presets
+    flags[0].enabled = true // Disable Liquid Glass (Solarium -> Enabled = false)
+    try flagsSvc.apply(flags: flags)
+    let appliedData = mockClient.remoteFiles[FeatureFlagsService.fullRemotePath] ?? Data()
+    let appliedPlist = try PropertyListSerialization.propertyList(from: appliedData, options: [], format: nil) as? [String: Any]
+    let solarium = appliedPlist?["Solarium"] as? [String: Any]
+    let solariumFlag = solarium?["Solarium"] as? [String: Any]
+    check((appliedPlist?["Unrelated"] as? [String: Bool])?["KeepMe"] == true, "FeatureFlags preserves unrelated domains")
+    check((solariumFlag?["Enabled"] as? Bool) == false, "FeatureFlags sets Solarium Enabled=false to disable Liquid Glass")
+    try flagsSvc.restoreOriginal()
+    let restoredPlist = try PropertyListSerialization.propertyList(
+        from: mockClient.remoteFiles[FeatureFlagsService.fullRemotePath] ?? Data(),
+        options: [],
+        format: nil
+    ) as? [String: Any]
+    check(restoredPlist?["Solarium"] == nil, "FeatureFlags restores original Global.plist")
+
+    // Apple Wallet Card ID parsing + staging
+    check(AppleWalletService.extractCardID(fromSyslogLine: "passd: updating card ABCD1234-1111-2222-3333-444455556666") == "ABCD1234-1111-2222-3333-444455556666", "Extracts Wallet UUID from syslog")
+    var card = AppleWalletCard(id: "CARD-UUID-1", name: "My Card", enabled: true)
+    card.setPrimaryAccountSuffix("4242")
+    card.backgroundImageData = Data("PNG".utf8)
+    let walletStage = airRoot.appendingPathComponent("WalletStage", isDirectory: true)
+    let staged = try AppleWalletService.stageCards([card], into: walletStage, resourcesDirectory: resDir, fileManager: fm)
+    check(staged == 1 && fm.fileExists(atPath: walletStage.appendingPathComponent("CARD-UUID-1/pass.json").path), "Stages Apple Wallet card folder with pass.json")
+
+    try? fm.removeItem(at: airRoot)
+} catch {
+    check(false, "AirLift tests threw \(error)")
+}
+
 print("\(failures == 0 ? "PASSED" : "FAILED"): \(failures) failure(s)")
 exit(failures == 0 ? 0 : 1)

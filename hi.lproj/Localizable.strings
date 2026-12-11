@@ -1302,3 +1302,4 @@
 "Replace Existing Files is off. Reload the page." = "“मौजूदा फ़ाइलें बदलें” बंद है। पेज दोबारा लोड करें।";
 "Drop files here or use Upload Files. A file with the same name is replaced; the old one is kept in File Backups on the device." = "फ़ाइलें यहाँ छोड़ें या “फ़ाइलें अपलोड करें” का उपयोग करें। उसी नाम की फ़ाइल बदल दी जाती है; पुरानी डिवाइस पर “फ़ाइल बैकअप” में रखी जाती है।";
 "Allow Uploads: the browser can add files to this folder and its subfolders. Replace Existing Files is on: an upload replaces the file with the same name, and the old file is kept in File Backups. Folders are never replaced, and nothing is deleted." = "अपलोड की अनुमति दें: ब्राउज़र इस फ़ोल्डर और इसके सबफ़ोल्डरों में फ़ाइलें जोड़ सकता है। “मौजूदा फ़ाइलें बदलें” चालू है: अपलोड उसी नाम की फ़ाइल को बदल देता है, और पुरानी फ़ाइल “फ़ाइल बैकअप” में रखी जाती है। फ़ोल्डर कभी नहीं बदले जाते, और कुछ भी हटाया नहीं जाता।";
+"VPN Data" = "VPN Data";

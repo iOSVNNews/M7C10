@@ -1302,3 +1302,4 @@
 "Replace Existing Files is off. Reload the page." = "„החלפת קבצים קיימים“ כבוי. טען מחדש את הדף.";
 "Drop files here or use Upload Files. A file with the same name is replaced; the old one is kept in File Backups on the device." = "שחרר כאן קבצים או השתמש ב„העלאת קבצים“. קובץ באותו שם מוחלף; הישן נשמר ב„גיבויי קבצים“ במכשיר.";
 "Allow Uploads: the browser can add files to this folder and its subfolders. Replace Existing Files is on: an upload replaces the file with the same name, and the old file is kept in File Backups. Folders are never replaced, and nothing is deleted." = "אפשר העלאות: הדפדפן יכול להוסיף קבצים לתיקייה זו ולתיקיות המשנה שלה. „החלפת קבצים קיימים“ פועל: העלאה מחליפה את הקובץ באותו שם, והקובץ הישן נשמר ב„גיבויי קבצים“. תיקיות לעולם אינן מוחלפות, ושום דבר לא נמחק.";
+"VPN Data" = "VPN Data";

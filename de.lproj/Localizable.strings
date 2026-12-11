@@ -1298,3 +1298,4 @@
 "Replace Existing Files is off. Reload the page." = "„Vorhandene Dateien ersetzen“ ist aus. Lade die Seite neu.";
 "Drop files here or use Upload Files. A file with the same name is replaced; the old one is kept in File Backups on the device." = "Dateien hierher ziehen oder „Dateien hochladen“ verwenden. Eine Datei mit gleichem Namen wird ersetzt; die alte bleibt in „Datei-Backups“ auf dem Gerät erhalten.";
 "Allow Uploads: the browser can add files to this folder and its subfolders. Replace Existing Files is on: an upload replaces the file with the same name, and the old file is kept in File Backups. Folders are never replaced, and nothing is deleted." = "Uploads erlauben: Der Browser kann diesem Ordner und seinen Unterordnern Dateien hinzufügen. „Vorhandene Dateien ersetzen“ ist an: Ein Upload ersetzt die Datei mit gleichem Namen, die alte bleibt in „Datei-Backups“ erhalten. Ordner werden nie ersetzt, und nichts wird gelöscht.";
+"VPN Data" = "VPN Data";

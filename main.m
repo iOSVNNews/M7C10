@@ -6374,6 +6374,7 @@ static NSString *m7c_tool_title(NSString *key)
         @[@"m7c.tool.wallpapers", @"photo.on.rectangle.angled", @"indigo", @"m7c.tool.wallpapers_meta"],
         @[@"m7c.tool.dialer", @"circle.grid.3x3.fill", @"amber", @"m7c.tool.dialer_meta"],
         @[@"m7c.tool.tweaks", @"slider.horizontal.3", @"blue", @"m7c.tool.tweaks_meta"],
+        @[@"m7c.tool.airlift", @"antenna.radiowaves.left.and.right", @"violet", @"m7c.tool.airlift_meta"],
     ];
     for (NSUInteger i = 0; i < tools.count; i++) {
         NSArray *t = tools[i];
@@ -6714,6 +6715,7 @@ static NSString *m7c_tool_title(NSString *key)
         case 5: m7c_present(self, [M7CHost wallpaperController]); break;
         case 6: m7c_present(self, [M7CHost dialerThemeController]); break;
         case 7: m7c_present(self, [M7CHost tweaksController]); break;
+        case 8: m7c_present(self, [M7CHost airliftController]); break;
         default: break;
     }
 }
@@ -7596,7 +7598,7 @@ static NSString *const kWQTroubleshootingFooter =
     // System Groups is the extra last row, on iOS 27 only.
     if (section == 3) return 1;
     if (section == 2) return 12;   // row 7: Sharing Password, row 8: Show Folder Sizes, row 9: App Store Icons, rows 10 and 11: Shortcuts read and change
-    return section == 0 ? (NSInteger)_locations.count + (wq_system_areas_reachable() ? 1 : 0) : 16;   // row 10: Release Notes; rows 11-15: M7C10
+    return section == 0 ? (NSInteger)_locations.count + (wq_system_areas_reachable() ? 1 : 0) : 17;   // row 10: Release Notes; rows 11-16: M7C10
 }
 
 - (NSString *)tableView:(UITableView *)tableView titleForHeaderInSection:(NSInteger)section
@@ -7723,6 +7725,7 @@ static NSString *const kWQTroubleshootingFooter =
                            @[@"m7c.tool.patches", @"bandage"], @[@"m7c.tool.wallpapers", @"photo.on.rectangle.angled"],
                            @[@"m7c.tool.dialer", @"circle.grid.3x3.fill"],
                            @[@"m7c.tool.tweaks", @"slider.horizontal.3"],
+                           @[@"m7c.tool.airlift", @"antenna.radiowaves.left.and.right"],
                            @[@"m7c.about.title", @"info.circle"]];
         c.text = m7c_tool_title(tools[(NSUInteger)indexPath.row][0]);
         c.image = [UIImage systemImageNamed:tools[(NSUInteger)indexPath.row][1]];
@@ -7794,6 +7797,9 @@ static NSString *const kWQTroubleshootingFooter =
         m7c_present(self, [M7CHost tweaksController]);
         return;
     } else if (indexPath.row == 15) {
+        m7c_present(self, [M7CHost airliftController]);
+        return;
+    } else if (indexPath.row == 16) {
         m7c_present(self, [M7CHost aboutController]);
         return;
     } else {
