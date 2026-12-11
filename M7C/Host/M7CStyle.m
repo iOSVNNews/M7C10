@@ -179,9 +179,6 @@ static void m7c_style_bars(void)
     UIBarButtonItemAppearance *buttons = [UIBarButtonItemAppearance new];
     buttons.normal.titleTextAttributes = @{NSFontAttributeName: m7c_font(16, UIFontWeightRegular)};
     nav.buttonAppearance = buttons;
-    UIBarButtonItemAppearance *done = [UIBarButtonItemAppearance new];
-    done.normal.titleTextAttributes = @{NSFontAttributeName: m7c_font(16, UIFontWeightSemibold)};
-    nav.doneButtonAppearance = done;
     UINavigationBar *navProxy = [UINavigationBar appearance];
     navProxy.standardAppearance = nav;
     navProxy.compactAppearance = nav;
