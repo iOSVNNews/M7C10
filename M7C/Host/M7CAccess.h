@@ -28,6 +28,10 @@ NSString *_Nullable m7c_app_data_container(NSString *bundleID);
 // Whether `path` is exactly an app data container (with or without /private).
 BOOL m7c_is_app_data_container(NSString *path);
 
+// Opens an installed app (3105 opens PosterBoard after a wallpaper change so
+// it reloads). NO when iOS refuses.
+BOOL m7c_open_application(NSString *bundleID);
+
 // A line in WQ Files' Log.
 void m7c_log(NSString *message);
 

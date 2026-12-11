@@ -20,6 +20,7 @@ NSString *m7c_app_data_container(NSString *bundleID)
     return nil;
 }
 BOOL m7c_is_app_data_container(NSString *path) { return [path isEqualToString:M7CTestGame] || [path isEqualToString:M7CTestDenied]; }
+BOOL m7c_open_application(NSString *bundleID) { (void)bundleID; return NO; }
 void m7c_log(NSString *message) { (void)message; }
 NSString *m7c_language_code(void) { return @"en"; }
 NSString *m7c_localized(NSString *key) { return key; }

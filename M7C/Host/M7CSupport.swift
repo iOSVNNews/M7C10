@@ -9,6 +9,12 @@ func log(_ msg: String) {
     m7c_log("[3105] " + msg)
 }
 
+/// 3105's openApplicationForBundleID (helpers/AppIconHelper.m), now in M7CAccess.
+@discardableResult
+func openApplicationForBundleID(_ bundleID: String) -> Bool {
+    m7c_open_application(bundleID)
+}
+
 enum AppInfo {
     static var osVersion: String {
         let v = ProcessInfo.processInfo.operatingSystemVersion

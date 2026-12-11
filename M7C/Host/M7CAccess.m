@@ -6,6 +6,7 @@
 //
 
 #import "M7CAccess.h"
+#import <objc/message.h>
 #import "WQAccess.h"
 #import "WQLaunchServices.h"
 #import "WQLocalization.h"
@@ -52,6 +53,19 @@ NSString *m7c_app_data_container(NSString *bundleID)
         if ([wq_container_label(path) isEqualToString:bundleID]) return path;
     }
     return nil;
+}
+
+// From 3105 (helpers/AppIconHelper.m, openApplicationForBundleID), GPL-3.0.
+BOOL m7c_open_application(NSString *bundleID)
+{
+    if (bundleID.length == 0) return NO;
+    Class workspaceClass = NSClassFromString(@"LSApplicationWorkspace");
+    SEL defaultWorkspace = NSSelectorFromString(@"defaultWorkspace");
+    if (!workspaceClass || ![workspaceClass respondsToSelector:defaultWorkspace]) return NO;
+    id workspace = ((id (*)(id, SEL))objc_msgSend)(workspaceClass, defaultWorkspace);
+    SEL open = NSSelectorFromString(@"openApplicationWithBundleID:");
+    if (!workspace || ![workspace respondsToSelector:open]) return NO;
+    return ((BOOL (*)(id, SEL, id))objc_msgSend)(workspace, open, bundleID);
 }
 
 void m7c_log(NSString *message)

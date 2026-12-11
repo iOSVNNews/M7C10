@@ -31,23 +31,31 @@ jobs:
       - name: Test and build
         run: WQFILES_FINAL_IPA="$GITHUB_WORKSPACE/M7C10.ipa" ./build.sh
 
-      - name: Upload IPA
-        uses: actions/upload-artifact@v4
-        with:
-          name: M7C10-ipa
-          path: M7C10.ipa
-          if-no-files-found: error
+      # The org's Actions artifact storage is full, so the IPA goes to a
+      # release instead: "build-latest" (prerelease) for every push to main,
+      # and a normal release for a v* tag.
+      - name: Publish build-latest
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete build-latest --yes --cleanup-tag || true
+          gh release create build-latest M7C10.ipa --prerelease --target "$GITHUB_SHA" \
+            --title "M7C10 build-latest (${GITHUB_SHA::7})" \
+            --notes "Built from ${GITHUB_SHA::7}. Sign with AltStore or SideStore (they keep the App Group)."
+
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" M7C10.ipa --verify-tag --title "M7C10 $GITHUB_REF_NAME" --generate-notes
 
       - name: Upload test logs on failure
         if: failure()
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: test-logs
           path: .work/tests
           if-no-files-found: ignore
-
-      - name: Publish release
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
-        with:
-          files: M7C10.ipa
+          retention-days: 1
