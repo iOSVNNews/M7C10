@@ -1,6 +1,7 @@
 import CryptoKit
 import Foundation
-import UIKit
+import ImageIO
+import UniformTypeIdentifiers
 
 struct DialerThemePackage: Codable, Equatable, Identifiable {
     let id: UUID
@@ -177,12 +178,7 @@ enum DialerThemeLibrary {
         do {
             for digit in 0...9 {
                 guard let source = selected[String(digit)],
-                      let image = UIImage(contentsOfFile: source.path),
-                      image.size.width > 0,
-                      image.size.height > 0,
-                      image.size.width <= 4_096,
-                      image.size.height <= 4_096,
-                      let data = image.pngData(),
+                      let data = encodeImage(at: source, as: .png, validateBounds: true),
                       data.count <= 16 * 1_024 * 1_024 else {
                     throw DialerThemeError.invalidArchive
                 }
@@ -483,17 +479,14 @@ enum DialerThemeLibrary {
                     forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey]
                 )
                 guard values.isRegularFile == true, values.isSymbolicLink != true,
-                      let size = values.fileSize, size <= 16 * 1_024 * 1_024,
-                      let decoded = UIImage(contentsOfFile: imageURL.path) else {
+                      let size = values.fileSize, size <= 16 * 1_024 * 1_024 else {
                     throw DialerThemeError.invalidArchive
                 }
-                let encoded: Data?
-                switch targetURL.pathExtension.lowercased() {
-                case "png": encoded = decoded.pngData()
-                case "jpg", "jpeg": encoded = decoded.jpegData(compressionQuality: 1.0)
-                default: encoded = nil
-                }
-                guard let encoded, encoded.count <= 16 * 1_024 * 1_024 else {
+                let ext = targetURL.pathExtension.lowercased()
+                let utType: UTType? = (ext == "png") ? .png : ((ext == "jpg" || ext == "jpeg") ? .jpeg : nil)
+                guard let utType,
+                      let encoded = encodeImage(at: imageURL, as: utType, validateBounds: false),
+                      encoded.count <= 16 * 1_024 * 1_024 else {
                     throw DialerThemeError.invalidArchive
                 }
                 data = encoded
@@ -513,6 +506,27 @@ enum DialerThemeLibrary {
             throw DialerThemeError.missingSystemAssets
         }
         return result
+    }
+
+    private static func encodeImage(at url: URL, as type: UTType, validateBounds: Bool) -> Data? {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+              let cgImage = CGImageSourceCreateImageAtIndex(source, 0, nil) else {
+            return nil
+        }
+        if validateBounds {
+            guard cgImage.width > 0, cgImage.height > 0,
+                  cgImage.width <= 4_096, cgImage.height <= 4_096 else {
+                return nil
+            }
+        }
+        let out = NSMutableData()
+        guard let dest = CGImageDestinationCreateWithData(out, type.identifier as CFString, 1, nil) else {
+            return nil
+        }
+        let options: [CFString: Any] = (type == .jpeg) ? [kCGImageDestinationLossyCompressionQuality: 1.0] : [:]
+        CGImageDestinationAddImage(dest, cgImage, options as CFDictionary)
+        guard CGImageDestinationFinalize(dest) else { return nil }
+        return out as Data
     }
 
     private static func imageCandidates(
