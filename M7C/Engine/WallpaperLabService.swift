@@ -146,6 +146,12 @@ enum WallpaperDeviceAccessService {
             layout: currentReport.layout,
             backupRoot: backupRoot
         )
+        if let containerPath = ContainerStore.resolveAppContainerPath(bundleID: "com.apple.PosterBoard") {
+            applyPosterBoardRefreshPreference(
+                containerURL: URL(fileURLWithPath: containerPath, isDirectory: true),
+                backupDirectory: receipt.backupDirectoryURL
+            )
+        }
         do {
             try WallpaperPackageStore.delete(package)
         } catch {
@@ -175,7 +181,47 @@ enum WallpaperDeviceAccessService {
             rootValidator: { ContainerStore.isApplicationContainerPath($0.path) },
             backupRoot: backupRoot
         )
+        restorePosterBoardRefreshPreference(containerURL: containerURL, backupRoot: backupRoot)
         return (removed, try report())
+    }
+
+    private static func applyPosterBoardRefreshPreference(containerURL: URL, backupDirectory: URL) {
+        let prefsDir = containerURL.appendingPathComponent("Library/Preferences", isDirectory: true)
+        let prefsURL = prefsDir.appendingPathComponent("com.apple.PosterBoard.plist")
+        guard m7c_grant(prefsDir.path) else { return }
+        _ = m7c_grant(prefsURL.path)
+
+        let fm = FileManager.default
+        let backupURL = backupDirectory.appendingPathComponent("PosterBoardPrefsBackup.plist")
+        var dict: [String: Any] = [:]
+        if fm.fileExists(atPath: prefsURL.path),
+           let original = try? Data(contentsOf: prefsURL),
+           let parsed = try? PropertyListSerialization.propertyList(from: original, options: [], format: nil) as? [String: Any] {
+            try? original.write(to: backupURL, options: .atomic)
+            dict = parsed
+        }
+        dict["PBF_RESET_FILE_PROTECTIONS"] = true
+        if let updated = try? PropertyListSerialization.data(fromPropertyList: dict, format: .binary, options: 0) {
+            try? updated.write(to: prefsURL, options: .atomic)
+        }
+    }
+
+    private static func restorePosterBoardRefreshPreference(containerURL: URL, backupRoot: URL) {
+        let prefsDir = containerURL.appendingPathComponent("Library/Preferences", isDirectory: true)
+        let prefsURL = prefsDir.appendingPathComponent("com.apple.PosterBoard.plist")
+        let fm = FileManager.default
+        guard let dirs = try? fm.contentsOfDirectory(at: backupRoot, includingPropertiesForKeys: nil) else { return }
+        for dir in dirs {
+            let backupURL = dir.appendingPathComponent("PosterBoardPrefsBackup.plist")
+            if fm.fileExists(atPath: backupURL.path),
+               let data = try? Data(contentsOf: backupURL),
+               m7c_grant(prefsDir.path) {
+                _ = m7c_grant(prefsURL.path)
+                try? data.write(to: prefsURL, options: .atomic)
+                try? fm.removeItem(at: backupURL)
+                return
+            }
+        }
     }
 }
 

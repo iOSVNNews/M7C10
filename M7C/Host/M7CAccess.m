@@ -6,7 +6,13 @@
 //
 
 #import "M7CAccess.h"
+#import <TargetConditionals.h>
+#import <dlfcn.h>
+#import <mach-o/dyld.h>
+#import <mach-o/getsect.h>
 #import <objc/message.h>
+#import <string.h>
+#import <sys/utsname.h>
 #import "WQAccess.h"
 #import "WQLaunchServices.h"
 #import "WQLocalization.h"
@@ -30,6 +36,93 @@ BOOL m7c_is_app_data_container(NSString *path)
     return [[NSUUID alloc] initWithUUIDString:rest] != nil;
 }
 
+static NSString *_Nullable (^m7c_container_fallback)(NSString *);
+static NSString *(^m7c_backend_provider)(void);
+
+void m7c_set_app_container_fallback(NSString *_Nullable (^resolver)(NSString *))
+{
+    m7c_container_fallback = [resolver copy];
+}
+
+void m7c_set_access_backend_provider(NSString *(^provider)(void))
+{
+    m7c_backend_provider = [provider copy];
+}
+
+NSString *m7c_access_backend_name(void)
+{
+    return m7c_backend_provider ? m7c_backend_provider() : @"worse_query";
+}
+
+NSString *m7c_device_machine(void)
+{
+    struct utsname u;
+    if (uname(&u) == 0 && u.machine[0] != '\0') {
+        return @(u.machine);
+    }
+    return @"Unknown";
+}
+
+#if TARGET_OS_IPHONE && !TARGET_OS_SIMULATOR
+static NSData *_Nullable m7c_copy_macho_section(const struct mach_header_64 *header,
+                                                 intptr_t slide,
+                                                 const char *segmentName,
+                                                 const char *sectionName,
+                                                 uint64_t *_Nullable outAddress)
+{
+    if (!header || !segmentName || !sectionName) return nil;
+    const struct section_64 *section = getsectbynamefromheader_64(header, segmentName, sectionName);
+    if (!section || section->size == 0 || section->size > 32ULL * 1024ULL * 1024ULL) return nil;
+    uintptr_t baseAddr = (uintptr_t)section->addr;
+    uintptr_t vmSlide = (uintptr_t)slide;
+    if (vmSlide > UINTPTR_MAX - baseAddr) return nil;
+    uintptr_t start = baseAddr + vmSlide;
+    if (start == 0 || (uint64_t)section->size > (uint64_t)(UINTPTR_MAX - start)) return nil;
+    if (outAddress) *outAddress = (uint64_t)start;
+    return [NSData dataWithBytes:(const void *)start length:(NSUInteger)section->size];
+}
+#endif
+
+NSDictionary<NSString *, id> *_Nullable m7c_copy_mobilegestalt_image(void)
+{
+#if TARGET_OS_IPHONE && !TARGET_OS_SIMULATOR
+    static NSDictionary<NSString *, id> *cachedImage = nil;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        const char *dylibPath = "/usr/lib/libMobileGestalt.dylib";
+        if (dlopen(dylibPath, RTLD_LAZY | RTLD_LOCAL) == NULL) return;
+        uint32_t imageCount = _dyld_image_count();
+        for (uint32_t i = 0; i < imageCount; i++) {
+            const char *imageName = _dyld_get_image_name(i);
+            if (!imageName || strcmp(imageName, dylibPath) != 0) continue;
+            const struct mach_header_64 *header = (const struct mach_header_64 *)_dyld_get_image_header(i);
+            if (!header || header->magic != MH_MAGIC_64) return;
+            intptr_t slide = _dyld_get_image_vmaddr_slide(i);
+            uint64_t stringAddress = 0;
+            NSData *strings = m7c_copy_macho_section(header, slide, "__TEXT", "__cstring", &stringAddress);
+            if (!strings) return;
+            NSMutableArray<NSData *> *constants = [NSMutableArray array];
+            const char *segments[] = { "__AUTH_CONST", "__DATA_CONST", "__DATA" };
+            for (size_t idx = 0; idx < sizeof(segments) / sizeof(segments[0]); idx++) {
+                NSData *sec = m7c_copy_macho_section(header, slide, segments[idx], "__const", NULL);
+                if (sec) [constants addObject:sec];
+            }
+            if (constants.count > 0) {
+                cachedImage = @{
+                    @"strings": strings,
+                    @"stringAddress": @(stringAddress),
+                    @"constants": [constants copy]
+                };
+            }
+            return;
+        }
+    });
+    return cachedImage;
+#else
+    return nil;
+#endif
+}
+
 NSString *m7c_app_data_container(NSString *bundleID)
 {
     if (bundleID.length == 0) return nil;
@@ -37,20 +130,25 @@ NSString *m7c_app_data_container(NSString *bundleID)
     // Files usually has it loaded already; this runs off the main thread.
     if (!wq_display_names_loaded()) wq_load_display_names();
     NSArray<NSString *> *paths = wq_ls_container_paths(nil);
+    if (paths) {
+        NSMutableArray<NSString *> *unlabeled = [NSMutableArray array];
+        for (NSString *path in paths) {
+            if (!m7c_is_app_data_container(path)) continue;
+            NSString *identifier = wq_bundle_id_for_container(path);
+            if ([identifier isEqualToString:bundleID]) return path;
+            if (!identifier) [unlabeled addObject:path];
+        }
+        // Containers the database doesn't name: ask the container itself.
+        for (NSString *path in unlabeled) {
+            if ([wq_container_label(path) isEqualToString:bundleID]) return path;
+        }
+    }
+    if (m7c_container_fallback) {
+        NSString *fallback = m7c_container_fallback(bundleID);
+        if (fallback.length && m7c_is_app_data_container(fallback)) return fallback;
+    }
     if (!paths) {
         wq_log(@"m7c: the app database could not be read; open Apps once and try again");
-        return nil;
-    }
-    NSMutableArray<NSString *> *unlabeled = [NSMutableArray array];
-    for (NSString *path in paths) {
-        if (!m7c_is_app_data_container(path)) continue;
-        NSString *identifier = wq_bundle_id_for_container(path);
-        if ([identifier isEqualToString:bundleID]) return path;
-        if (!identifier) [unlabeled addObject:path];
-    }
-    // Containers the database doesn't name: ask the container itself.
-    for (NSString *path in unlabeled) {
-        if ([wq_container_label(path) isEqualToString:bundleID]) return path;
     }
     return nil;
 }

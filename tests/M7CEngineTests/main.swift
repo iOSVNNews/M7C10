@@ -172,5 +172,103 @@ check(thrown {
 } != nil, "a damaged package is refused, not crashed on")
 
 try? FileManager.default.removeItem(at: scratch)
+
+// MARK: System Tweaks (MobileGestalt layout, CacheExtra codec, Config Tweaks)
+
+do {
+    let uuid = "11111111-2222-4333-8444-555555555555"
+    let baseAddr: UInt64 = 0x10000
+    var stringsData = Data()
+    func appendCString(_ text: String) -> UInt64 {
+        let off = UInt64(stringsData.count)
+        stringsData.append(Data(text.utf8))
+        stringsData.append(0)
+        return baseAddr + off
+    }
+    _ = appendCString(uuid)
+    let gtPtr = appendCString(MGWellKnownKey.greenTea)
+    let ngtPtr = appendCString(MGWellKnownKey.notGreenTea)
+    let wapiPtr = appendCString(MGWellKnownKey.wapi)
+    let aodPtr = appendCString(MGWellKnownKey.aod)
+
+    var constData = Data(count: 64 * 4)
+    func writeEntry(index: Int, strPtr: UInt64, slot: Int16, qtype: UInt32) {
+        let base = index * 64
+        constData.replaceSubrange(base..<(base + 8), with: withUnsafeBytes(of: strPtr.littleEndian) { Data($0) })
+        constData.replaceSubrange((base + 0x3A)..<(base + 0x3C), with: withUnsafeBytes(of: slot.littleEndian) { Data($0) })
+        constData.replaceSubrange((base + 0x3C)..<(base + 0x40), with: withUnsafeBytes(of: qtype.littleEndian) { Data($0) })
+    }
+    writeEntry(index: 0, strPtr: gtPtr, slot: 0, qtype: 11)
+    writeEntry(index: 1, strPtr: ngtPtr, slot: 1, qtype: 11)
+    writeEntry(index: 2, strPtr: wapiPtr, slot: 2, qtype: 11)
+    writeEntry(index: 3, strPtr: aodPtr, slot: 3, qtype: 11)
+
+    let layout = try MGCacheDataLayout.scan(strings: stringsData, stringAddress: baseAddr, constants: [constData]).get()
+    check(layout.uuid == uuid && layout.slotCount == 4, "MGCacheDataLayout resolves UUID and slot count")
+
+    var cacheData = Data(count: layout.byteCount)
+    cacheData[0] = 1   // green-tea = true
+    cacheData[8] = 0   // not-green-tea = false
+    cacheData[16] = 1  // wapi = true
+    cacheData[24] = 0  // aod = false
+    for s in 0..<4 { cacheData[layout.validityOffset(for: s)] = 1 }
+
+    let tweakRoot = URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true)
+        .appendingPathComponent("m7c-tweaks-\(UUID().uuidString)", isDirectory: true)
+    let mgDir = tweakRoot.appendingPathComponent("mg", isDirectory: true)
+    let cfgDir = tweakRoot.appendingPathComponent("cfg", isDirectory: true)
+    let bkpDir = tweakRoot.appendingPathComponent("bkp", isDirectory: true)
+    try FileManager.default.createDirectory(at: mgDir, withIntermediateDirectories: true)
+    try FileManager.default.createDirectory(at: cfgDir, withIntermediateDirectories: true)
+
+    let mgPlistURL = mgDir.appendingPathComponent("com.apple.MobileGestalt.plist")
+    let initialDict: NSDictionary = [
+        "CacheUUID": uuid,
+        "CacheData": cacheData,
+        "CacheExtra": ["ExistingKey": "hello"]
+    ]
+    let initialData = try PropertyListSerialization.data(fromPropertyList: initialDict, format: .binary, options: 0)
+    try initialData.write(to: mgPlistURL)
+
+    let env = SystemTweaksEnvironment(
+        gestaltPlistURL: mgPlistURL,
+        configurationDirectoryURL: cfgDir,
+        backupDirectoryURL: bkpDir,
+        grantAccess: { _ in true },
+        layoutResolver: { .success(layout) }
+    )
+    let svc = SystemTweaksService(environment: env)
+    try svc.applyMobileGestalt(
+        subtypeOverride: 2556,
+        modelNameOverride: "iPhone 17 Pro",
+        unlockChinaRestrictions: true,
+        wapiToWifi: true,
+        booleanSlotUpdates: [MGWellKnownKey.aod: true],
+        cacheExtraUpdates: ["CustomBool": true],
+        cacheExtraRemovals: ["ExistingKey"]
+    )
+    let after = try svc.loadMobileGestalt()
+    check(after.hasOriginalBackup, "MobileGestalt original backup is created")
+    check(after.layout?.readBooleanSlot(key: MGWellKnownKey.greenTea, in: after.cacheData ?? Data()) == false, "green-tea flipped false")
+    check(after.layout?.readBooleanSlot(key: MGWellKnownKey.notGreenTea, in: after.cacheData ?? Data()) == true, "not-green-tea flipped true")
+    check(after.layout?.readBooleanSlot(key: MGWellKnownKey.aod, in: after.cacheData ?? Data()) == true, "AOD slot flipped true")
+    check((after.cacheExtra[MGWellKnownKey.artworkDeviceSubType] as? NSNumber)?.intValue == 2556, "subtype override written")
+    check(after.cacheExtra["ExistingKey"] == nil && (after.cacheExtra["CustomBool"] as? Bool) == true, "CacheExtra updates and removals applied")
+
+    try svc.restoreOriginalMobileGestalt()
+    let restored = try svc.loadMobileGestalt()
+    check(restored.cacheExtra["ExistingKey"] as? String == "hello", "original MobileGestalt backup restored with SHA-256 verification")
+
+    try svc.applyConfigTweaks(ConfigTweaksState(footnoteText: "Owned by M7C10", isSupervised: true, organizationName: "iOSVN"))
+    let cfg = try svc.loadConfigTweaks()
+    check(cfg.footnoteText == "Owned by M7C10" && cfg.isSupervised && cfg.organizationName == "iOSVN", "Config Tweaks footnote & supervision round-trip")
+
+    let parsedDate = try MGValueKind.date.parse("2026-12-11T00:00:00Z")
+    check(MGValueKind.detect(parsedDate) == .date, "MGValueKind parses ISO-8601 dates")
+    try? FileManager.default.removeItem(at: tweakRoot)
+} catch {
+    check(false, "SystemTweaks tests threw \(error)")
+}
+
 print("\(failures == 0 ? "PASSED" : "FAILED"): \(failures) failure(s)")
 exit(failures == 0 ? 0 : 1)

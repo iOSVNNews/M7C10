@@ -15,6 +15,7 @@
 #import <sys/utsname.h>
 #import "WQTextSupport.h"
 #import "WQAccess.h"
+#import "WQMCMBridge.h"
 #import "WQShortcuts.h"
 #import "WQLaunchServices.h"
 #import "WQUI.h"
@@ -6372,6 +6373,7 @@ static NSString *m7c_tool_title(NSString *key)
         @[@"m7c.tool.patches", @"bandage.fill", @"pink", @"m7c.tool.patches_meta"],
         @[@"m7c.tool.wallpapers", @"photo.on.rectangle.angled", @"indigo", @"m7c.tool.wallpapers_meta"],
         @[@"m7c.tool.dialer", @"circle.grid.3x3.fill", @"amber", @"m7c.tool.dialer_meta"],
+        @[@"m7c.tool.tweaks", @"slider.horizontal.3", @"blue", @"m7c.tool.tweaks_meta"],
     ];
     for (NSUInteger i = 0; i < tools.count; i++) {
         NSArray *t = tools[i];
@@ -6711,6 +6713,7 @@ static NSString *m7c_tool_title(NSString *key)
         case 4: m7c_present(self, [M7CHost patchController]); break;
         case 5: m7c_present(self, [M7CHost wallpaperController]); break;
         case 6: m7c_present(self, [M7CHost dialerThemeController]); break;
+        case 7: m7c_present(self, [M7CHost tweaksController]); break;
         default: break;
     }
 }
@@ -6839,7 +6842,7 @@ static NSString *m7c_tool_title(NSString *key)
     if (_checkingAccess) {
         tint = UIColor.systemOrangeColor;
         _statusLabel.text = WQLocalizedNullable(@"Checking access…");
-    } else if (!_appGroupName.length) {
+    } else if (!_appGroupName.length && !wq_mcm_is_mobile_house_arrest()) {
         tint = UIColor.systemOrangeColor;
         _statusLabel.text = WQLocalizedNullable(@"No App Group");
     } else if (_pendingHealthFailure.count || gHealthFailed) {
@@ -6851,9 +6854,10 @@ static NSString *m7c_tool_title(NSString *key)
     }
     _statusLabel.textColor = tint;
     _statusPill.backgroundColor = [tint colorWithAlphaComponent:0.13];
-    _heroSubtitle.text = _appGroupName.length
-        ? [NSString stringWithFormat:@"%@\n%@", wq_device_line(), _appGroupName]
-        : [NSString stringWithFormat:@"%@\n%@", wq_device_line(), WQLocalizedNullable(@"No App Group")];
+    NSString *accessDesc = _appGroupName.length
+        ? _appGroupName
+        : (wq_mcm_is_mobile_house_arrest() ? @"MobileHouseArrest" : WQLocalizedNullable(@"No App Group"));
+    _heroSubtitle.text = [NSString stringWithFormat:@"%@\n%@", wq_device_line(), accessDesc];
     _quickButton.enabled = !_checkingAccess;
     UIButtonConfiguration *cfg = _quickButton.configuration;
     cfg.attributedTitle = WQPrismButtonTitle(_checkingAccess ? WQLocalizedNullable(@"Checking access…") : WQLocalizedNullable(@"Quick Check"));
@@ -7592,7 +7596,7 @@ static NSString *const kWQTroubleshootingFooter =
     // System Groups is the extra last row, on iOS 27 only.
     if (section == 3) return 1;
     if (section == 2) return 12;   // row 7: Sharing Password, row 8: Show Folder Sizes, row 9: App Store Icons, rows 10 and 11: Shortcuts read and change
-    return section == 0 ? (NSInteger)_locations.count + (wq_system_areas_reachable() ? 1 : 0) : 15;   // row 10: Release Notes; rows 11-14: M7C10
+    return section == 0 ? (NSInteger)_locations.count + (wq_system_areas_reachable() ? 1 : 0) : 16;   // row 10: Release Notes; rows 11-15: M7C10
 }
 
 - (NSString *)tableView:(UITableView *)tableView titleForHeaderInSection:(NSInteger)section
@@ -7718,6 +7722,7 @@ static NSString *const kWQTroubleshootingFooter =
                            @[@"Release Notes", @"list.bullet.rectangle"],
                            @[@"m7c.tool.patches", @"bandage"], @[@"m7c.tool.wallpapers", @"photo.on.rectangle.angled"],
                            @[@"m7c.tool.dialer", @"circle.grid.3x3.fill"],
+                           @[@"m7c.tool.tweaks", @"slider.horizontal.3"],
                            @[@"m7c.about.title", @"info.circle"]];
         c.text = m7c_tool_title(tools[(NSUInteger)indexPath.row][0]);
         c.image = [UIImage systemImageNamed:tools[(NSUInteger)indexPath.row][1]];
@@ -7786,6 +7791,9 @@ static NSString *const kWQTroubleshootingFooter =
         m7c_present(self, [M7CHost dialerThemeController]);
         return;
     } else if (indexPath.row == 14) {
+        m7c_present(self, [M7CHost tweaksController]);
+        return;
+    } else if (indexPath.row == 15) {
         m7c_present(self, [M7CHost aboutController]);
         return;
     } else {
@@ -8001,7 +8009,9 @@ static NSString *const kWQTroubleshootingFooter =
 // this screen replaces the whole app and nothing is scanned or opened.
 static BOOL wq_ios_supported(void)
 {
-    return NSProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 26;
+    NSOperatingSystemVersion os = NSProcessInfo.processInfo.operatingSystemVersion;
+    if (os.majorVersion >= 26) return YES;
+    return os.majorVersion == 18 && wq_mcm_is_mobile_house_arrest();
 }
 
 @interface WQUnsupportedViewController : UIViewController
@@ -8430,6 +8440,12 @@ int main(int argc, char *argv[])
         wq_set_container_label_resolver(wq_bundle_id_for_container);
         wq_set_group_label_resolver(wq_group_id_for_container);
         wq_set_container_list_provider(wq_ls_container_paths);
+        m7c_set_app_container_fallback(^NSString *(NSString *bundleID) {
+            return wq_mcm_app_data_container(bundleID);
+        });
+        m7c_set_access_backend_provider(^NSString *{
+            return wq_mcm_is_mobile_house_arrest() ? @"MobileHouseArrest" : @"worse_query";
+        });
         wq_set_full_scan_ui(wq_confirm_full_scan, wq_full_scan_progress);
         wq_scan_lifecycle_install(wq_full_scan_has_background_time);
         // Scan journals nobody resumed within a week.

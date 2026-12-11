@@ -28,6 +28,21 @@ NSString *_Nullable m7c_app_data_container(NSString *bundleID);
 // Whether `path` is exactly an app data container (with or without /private).
 BOOL m7c_is_app_data_container(NSString *path);
 
+// Optional fallback resolver for an app data container when LaunchServices
+// cannot list containers (e.g. MobileHouseArrest dual backend).
+void m7c_set_app_container_fallback(NSString *_Nullable (^_Nullable resolver)(NSString *bundleID));
+
+// Optional backend label provider ("worse_query" or "MobileHouseArrest").
+void m7c_set_access_backend_provider(NSString *(^_Nullable provider)(void));
+NSString *m7c_access_backend_name(void);
+
+// Hardware machine identifier (e.g. "iPhone17,2").
+NSString *m7c_device_machine(void);
+
+// Reads __TEXT/__cstring and __const sections from loaded libMobileGestalt.dylib
+// on real iOS devices; returns nil on simulator/macOS.
+NSDictionary<NSString *, id> *_Nullable m7c_copy_mobilegestalt_image(void);
+
 // Opens an installed app (3105 opens PosterBoard after a wallpaper change so
 // it reloads). NO when iOS refuses.
 BOOL m7c_open_application(NSString *bundleID);

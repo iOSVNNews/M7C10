@@ -100,7 +100,7 @@ struct WallpaperLabView: View {
                     )
                     .foregroundStyle(report.canInstall ? Color.green : Color.orange)
                     Spacer()
-                    Text("MHA-C2")
+                    Text(m7c_access_backend_name())
                         .font(.caption.monospaced())
                         .foregroundStyle(.secondary)
                 }
@@ -114,6 +114,14 @@ struct WallpaperLabView: View {
                 )
                 .font(.caption.monospaced())
                 .foregroundStyle(.secondary)
+                if report.canInstall {
+                    Button {
+                        RespringHelper.triggerNeoSpring()
+                    } label: {
+                        Label(language.text("tweaks.respring"), systemImage: "arrow.triangle.2.circlepath")
+                    }
+                    .disabled(isBusy)
+                }
             } else if let accessError {
                 Label(accessError, systemImage: "xmark.shield.fill")
                     .foregroundStyle(.red)

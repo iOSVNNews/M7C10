@@ -166,7 +166,7 @@ if [[ "${WQ_SKIP_IOS_CHECK:-0}" != 1 ]]; then
     printf '\n== Strict iOS arm64 syntax/link checks ==\n'
     IOS_SDK=$(xcrun --sdk iphoneos --show-sdk-path)
     MIN_OS=$(/usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' Info.plist)
-    SOURCES=(WQCore.m WQAccess.m WQScanTask.m WQLocalization.m WQLaunchServices.m WQUI.m WQSharing.m WQApps.m WQCache.m WQPlistEditor.m WQHexViewer.m WQSQLiteViewer.m WQSQLiteSave.m WQHealth.m WQTrash.m WQArchive.m WQSyntax.m WQMediaStream.m WQWebServer.m WQTheme.m WQInspector.m WQShortcuts.m WQCrash.m M7C/Host/M7CAccess.m M7C/Host/M7CStyle.m main.m)
+    SOURCES=(WQCore.m WQAccess.m WQMCMBridge.m WQScanTask.m WQLocalization.m WQLaunchServices.m WQUI.m WQSharing.m WQApps.m WQCache.m WQPlistEditor.m WQHexViewer.m WQSQLiteViewer.m WQSQLiteSave.m WQHealth.m WQTrash.m WQArchive.m WQSyntax.m WQMediaStream.m WQWebServer.m WQTheme.m WQInspector.m WQShortcuts.m WQCrash.m M7C/Host/M7CAccess.m M7C/Host/M7CStyle.m main.m)
     FLAGS=(-fobjc-arc -fmodules "-fmodules-cache-path=$OUT/modules-ios" -arch arm64 "-miphoneos-version-min=$MIN_OS" -isysroot "$IOS_SDK" -Wall -Wextra -Werror -O2 -I.)
     # M7C10: main.m shows the screens of the M7C3105 Swift module, so every
     # link below includes it (and 3105's ZIP extractor).
@@ -181,7 +181,7 @@ if [[ "${WQ_SKIP_IOS_CHECK:-0}" != 1 ]]; then
         cat "$OUT/ios-zip.log" >&2
         exit 1
     }
-    M7C_LINK=(-framework SwiftUI -framework Combine -framework CryptoKit -L "$IOS_SDK/usr/lib/swift" "$OUT/M7C3105.o" "$OUT/wallpaper_zip.o")
+    M7C_LINK=(-framework SwiftUI -framework Combine -framework CryptoKit -framework WebKit -L "$IOS_SDK/usr/lib/swift" "$OUT/M7C3105.o" "$OUT/wallpaper_zip.o")
     xcrun --sdk iphoneos clang -fsyntax-only "${FLAGS[@]}" "${SOURCES[@]}" > "$OUT/ios-syntax.log" 2>&1 || {
         cat "$OUT/ios-syntax.log" >&2
         exit 1

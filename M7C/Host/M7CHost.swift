@@ -76,6 +76,13 @@ public final class M7CHost: NSObject {
     }
 
     @MainActor
+    @objc public static func tweaksController() -> UIViewController {
+        host { close in
+            SystemTweaksView(onOpenSettings: close, onOpenLogs: { m7c_open_log() })
+        }
+    }
+
+    @MainActor
     @objc public static func aboutController() -> UIViewController {
         host { close in
             M7CAboutView(onClose: close)

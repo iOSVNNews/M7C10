@@ -11,8 +11,10 @@ File and app-data manager for iOS 26 and 27 by iOSVN — no jailbreak.
 - Cache Cleaner.
 - Plist, hex, SQLite, text and media viewers and editors.
 - **Patches** (`.3105`): file replacements in app data, with optional password; originals are backed up first and can be restored.
-- **Wallpapers** (`.tendies`): install and reset PosterBoard wallpapers.
+- **Wallpapers** (`.tendies`): install and reset PosterBoard wallpapers with preference refresh & rollback.
 - **Dialer Themes** (`.passthm`): back up, apply and restore phone keypad images.
+- **System Tweaks**: MobileGestalt tweaks (Device Subtype, Model Name, `CacheData` slots, manual `CacheExtra` editor with SHA-256 original backup/restore), Configuration Profiles (Lock Screen Footnote & Supervision), and **NeoSpring** respring.
+- **Dual Backend**: `worse_query` by default (AltStore / SideStore, iOS 26.0–27.3 beta 1), with automatic **MobileHouseArrest** ContainerManager fallback when signed with `com.apple.mobile.MobileHouseArrest` (supporting iOS 18, 26, and 27 beta 1–4).
 - System Groups include a read-only InstallCoordination location.
 - Wi-Fi Sharing and Shortcuts actions.
 - Dark GitHub-style interface with the Open Sans font.

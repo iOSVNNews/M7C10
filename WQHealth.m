@@ -5,6 +5,7 @@
 
 #import "WQHealth.h"
 #import "WQAccess.h"
+#import "WQMCMBridge.h"
 #import "WQAppsSupport.h"
 #import "WQLaunchServices.h"
 #import "WQLocalization.h"
@@ -87,19 +88,30 @@ NSArray<WQHealthCheck *> *wq_health_run(void (^stage)(NSString *))
     BOOL patched = WQWorseQueryPatchedBuild(build);
     if (patched) wq_log(@"health: build %@ is iOS 27.3 beta 2 or later, where Apple patched worse_query", build);
 
-    // 1. App Group: without it no token can be asked for.
+    // 1. App Group (or MobileHouseArrest signing identity).
     if (stage) stage(WQLocalized(@"Checking the App Group…"));
     NSString *group = wq_app_group();
-    [checks addObject:wq_check(@"App Group", group ? WQHealthOK : WQHealthFailed,
-        group ?: WQLocalized(@"Missing: the tool that signed WQ Files removed it. Re-install with AltStore, SideStore or Impactor.")) ];
+    BOOL hasMHA = wq_mcm_is_mobile_house_arrest();
+    if (hasMHA && !group) {
+        [checks addObject:wq_check(@"App Group", WQHealthOK, @"MobileHouseArrest (ContainerManager)")];
+    } else {
+        [checks addObject:wq_check(@"App Group", group ? WQHealthOK : WQHealthFailed,
+            group ?: WQLocalized(@"Missing: the tool that signed WQ Files removed it. Re-install with AltStore, SideStore or Impactor."))];
+    }
 
     // 2. Other apps' folders.
     if (stage) stage(WQLocalized(@"Finding other apps' folders…"));
     NSString *home = [NSHomeDirectory() stringByResolvingSymlinksInPath];
-    NSArray<NSString *> *containers = group ? wq_enumerate(@"/private/var/mobile/Containers/Data/Application", 0, nil, nil) : nil;
+    BOOL canQueryApps = (group != nil && !patched) || hasMHA;
+    NSArray<NSString *> *containers = canQueryApps
+        ? wq_enumerate(@"/private/var/mobile/Containers/Data/Application", 0, nil, nil)
+        : nil;
+    if (!containers.count && hasMHA) {
+        containers = wq_mcm_enumerate_containers(@"/private/var/mobile/Containers/Data/Application");
+    }
     NSArray<NSString *> *sample = wq_health_sample(containers ?: @[], home, 8);
     WQHealthCheck *folders;
-    if (!group) folders = wq_check(@"Other apps' folders", WQHealthSkipped, WQLocalized(@"Needs the App Group."));
+    if (!canQueryApps) folders = wq_check(@"Other apps' folders", WQHealthSkipped, WQLocalized(@"Needs the App Group."));
     else if (!containers && wq_full_scan_was_declined())
         folders = wq_check(@"Other apps' folders", WQHealthSkipped, WQLocalized(@"The scan for them was declined; Apps and the Cache Cleaner stay empty until it runs."));
     else if (!containers)
@@ -137,10 +149,10 @@ NSArray<WQHealthCheck *> *wq_health_run(void (^stage)(NSString *))
 
     // 4. App database: names and container labels (layout offsets).
     if (stage) stage(WQLocalized(@"Reading app names…"));
-    if (group && access != WQHealthFailed && !wq_display_names_loaded()) wq_load_display_names();
+    if (canQueryApps && access != WQHealthFailed && !wq_display_names_loaded()) wq_load_display_names();
     BOOL namesLoaded = wq_display_names_loaded();
     BOOL knownName = namesLoaded && wq_display_name(@"com.apple.mobilesafari").length > 0;
-    WQHealthState names = access == WQHealthFailed || !group ? WQHealthSkipped
+    WQHealthState names = access == WQHealthFailed || !canQueryApps ? WQHealthSkipped
                         : wq_health_names_state(namesLoaded, knownName, labeled, sample.count);
     [checks addObject:wq_check(@"App names", names,
         names == WQHealthSkipped ? WQLocalized(@"Needs sandbox access.")
@@ -162,7 +174,8 @@ NSArray<WQHealthCheck *> *wq_health_run(void (^stage)(NSString *))
     gBundlesReachable = bundles;
 
     // 5. iOS version.
-    BOOL tested = (os.majorVersion == 26 || os.majorVersion == 27) && !patched;
+    BOOL tested = ((os.majorVersion == 26 || os.majorVersion == 27) && !patched)
+        || (hasMHA && (os.majorVersion == 18 || os.majorVersion == 26 || os.majorVersion == 27));
     [checks addObject:wq_check(@"iOS version", tested ? WQHealthOK : WQHealthWarning,
         tested ? osText
         : patched ? WQLocalizedFormat(@"iOS %@ (%@): Apple patched worse_query in iOS 27.3 beta 2. Folders that still open here may stop opening.", osText, build)

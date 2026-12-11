@@ -9,8 +9,10 @@ App quản lý file và dữ liệu app cho iOS 26 và 27 của iOSVN — không
 - Dọn cache.
 - Xem và sửa plist, hex, SQLite, văn bản, media.
 - **Bản vá** (`.3105`): thay file trong dữ liệu app, có mật khẩu tuỳ chọn; file gốc được sao lưu và khôi phục lại được.
-- **Hình nền** (`.tendies`): cài và đặt lại hình nền PosterBoard.
+- **Hình nền** (`.tendies`): cài và đặt lại hình nền PosterBoard kèm làm mới tuỳ chọn hệ thống.
 - **Chủ đề bàn phím** (`.passthm`): sao lưu, áp dụng và khôi phục ảnh bàn phím gọi.
+- **Tinh chỉnh hệ thống**: MobileGestalt (Device Subtype, đổi tên máy, `CacheData` slot, trình sửa khoá `CacheExtra` kèm sao lưu gốc SHA-256), Config Tweaks (chữ màn hình khoá & Supervision) và **NeoSpring** respring không cần jailbreak.
+- **2 cơ chế truy cập**: mặc định `worse_query` (AltStore / SideStore, iOS 26.0–27.3 beta 1), tự bật **MobileHouseArrest** nếu được ký bằng Bundle ID `com.apple.mobile.MobileHouseArrest` (hỗ trợ iOS 18, 26 và 27 beta 1–4).
 - System Groups có đường dẫn InstallCoordination chỉ đọc.
 - Chia sẻ qua Wi-Fi và lệnh Phím tắt.
 - Giao diện tối kiểu GitHub, font Open Sans.

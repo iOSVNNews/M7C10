@@ -18,6 +18,8 @@ NS_ASSUME_NONNULL_BEGIN
 + (UIViewController *)wallpaperController;
 // Import, apply and restore phone keypad themes.
 + (UIViewController *)dialerThemeController;
+// MobileGestalt, CacheExtra, Config Tweaks and NeoSpring Respring.
++ (UIViewController *)tweaksController;
 // What M7C10 is made of, with credits.
 + (UIViewController *)aboutController;
 // A .3105 or .tendies file opened with M7C10: the screen to show and, when a
