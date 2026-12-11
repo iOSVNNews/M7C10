@@ -12,16 +12,8 @@
 "installed.kind.wallpaper" = "壁纸 · .tendies";
 "installed.loading" = "正在载入已安装内容…";
 "installed.search" = "搜索补丁或壁纸";
-"m7c.about.credits" = "基于以下项目";
-"m7c.about.license" = "GPL-3.0-or-later。M7C10 由 iOSVN 基于以上项目制作，各项目保留各自版权，与其作者无隶属关系。";
-"m7c.about.summary" = "WQ Files 的文件工具，加上 3105 的补丁与壁纸，适用于 iOS 26 至 27.3 beta 1，基于 worse_query。无需越狱，不使用内核漏洞。";
 "m7c.about.title" = "关于 M7C10";
 "m7c.close" = "关闭";
-"m7c.credit.3105" = "补丁（.3105）与壁纸（.tendies）工具";
-"m7c.credit.kamui" = "使用 fsgetpath 枚举容器";
-"m7c.credit.tendies" = ".tendies 壁纸格式";
-"m7c.credit.worse_query" = "沙盒技术";
-"m7c.credit.wqfiles" = "基础：文件浏览、备份、编辑器、worse_query 访问";
 "m7c.log" = "日志";
 "m7c.tool.patches" = "补丁";
 "m7c.tool.patches_meta" = ".3105 · .tendies";
@@ -110,7 +102,7 @@
 "patch.reset_message" = "所有补丁文件已重置为应用时的软件包状态。";
 "patch.restore" = "恢复原始文件";
 "patch.restore_changed_action" = "仍要恢复";
-"patch.restore_changed_message" = "应用补丁后有 %lld 个文件发生更改：\n%@\n\n3105 会先保存当前状态；若恢复失败，将回滚所有文件。";
+"patch.restore_changed_message" = "应用补丁后有 %lld 个文件发生更改：\n%@\n\nM7C10 会先保存当前状态；若恢复失败，将回滚所有文件。";
 "patch.restore_changed_private_message" = "应用后有 %lld 个私密补丁文件发生更改。路径仍会隐藏。M7C10 将在恢复前保存当前状态。";
 "patch.restore_changed_title" = "部分文件已更改";
 "patch.restore_confirm_message" = "请先关闭目标应用或游戏。文件将恢复到应用补丁前的状态；由补丁新建的文件将被删除。";
@@ -190,3 +182,6 @@
 "wallpaper.store_summary" = "存储 %@ · %lld 个扩展 · %lld 张壁纸";
 "wallpaper.title" = "壁纸";
 "wallpaper.try_again" = "再次检查";
+"m7c.about.summary" = "在 iOS 26 至 27.3 beta 1 上浏览、备份和编辑应用数据，应用补丁与壁纸。无需越狱。";
+"m7c.about.license_title" = "许可";
+"m7c.about.license" = "依据 GNU 通用公共许可证 v3.0 或更高版本发布的自由软件，不提供任何担保。字体为 Open Sans（SIL Open Font License 1.1）。";

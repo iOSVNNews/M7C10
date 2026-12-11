@@ -125,7 +125,7 @@ xcrun --sdk iphoneos clang -fobjc-arc -fmodules -fmodules-cache-path="$OUT/Modul
     -isysroot "$SDK" -Wall -Wextra -Werror -O2 ${WQ_EXTRA_CFLAGS:-} \
     -framework UIKit -framework Foundation -framework Security -framework UniformTypeIdentifiers -framework JavaScriptCore \
     -framework SwiftUI -framework Combine -framework CryptoKit -I. \
-    M7C/Host/M7CAccess.m "$M7C_OBJECT" "$OUT/wallpaper_zip.o" \
+    M7C/Host/M7CAccess.m M7C/Host/M7CStyle.m "$M7C_OBJECT" "$OUT/wallpaper_zip.o" \
     WQCore.m WQAccess.m WQScanTask.m WQLocalization.m WQLaunchServices.m WQUI.m WQSharing.m WQApps.m WQCache.m WQPlistEditor.m WQHexViewer.m WQSQLiteViewer.m WQSQLiteSave.m WQHealth.m WQTrash.m WQArchive.m WQSyntax.m WQMediaStream.m WQWebServer.m WQTheme.m WQInspector.m WQShortcuts.m WQCrash.m main.m "$SWIFT_OBJECT" \
     -L "$SDK/usr/lib/swift" -Xlinker -rpath -Xlinker /usr/lib/swift -lsqlite3 -lz -o "$APP/WQFiles"
 cp Info.plist "$APP/Info.plist"
@@ -181,6 +181,11 @@ done
 if compgen -G "$ROOT/themes/*.wqtheme" >/dev/null; then
     mkdir -p "$APP/Themes"
     cp "$ROOT"/themes/*.wqtheme "$APP/Themes/"
+fi
+# M7C10: the Open Sans font (SIL Open Font License, shipped with it).
+if compgen -G "$ROOT/Fonts/*.ttf" >/dev/null; then
+    cp "$ROOT"/Fonts/*.ttf "$APP/"
+    cp "$ROOT/Fonts/OFL.txt" "$APP/OpenSans-OFL.txt"
 fi
 # Every version's release notes ship in the app (Settings → Release Notes, #75).
 if compgen -G "$ROOT/RELEASE_NOTES_*.md" >/dev/null; then

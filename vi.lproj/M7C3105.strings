@@ -12,16 +12,8 @@
 "installed.kind.wallpaper" = "Hình nền · .tendies";
 "installed.loading" = "Đang tải nội dung đã cài…";
 "installed.search" = "Tìm bản vá hoặc hình nền";
-"m7c.about.credits" = "Được làm từ";
-"m7c.about.license" = "GPL-3.0-or-later. M7C10 do iOSVN làm từ các dự án trên; mỗi dự án giữ bản quyền riêng. Không liên kết với các tác giả.";
-"m7c.about.summary" = "Bộ công cụ file của WQ Files cùng bản vá và hình nền của 3105, cho iOS 26 tới 27.3 beta 1, qua worse_query. Không jailbreak, không khai thác kernel.";
 "m7c.about.title" = "Giới thiệu M7C10";
 "m7c.close" = "Đóng";
-"m7c.credit.3105" = "Công cụ bản vá (.3105) và hình nền (.tendies)";
-"m7c.credit.kamui" = "Liệt kê container bằng fsgetpath";
-"m7c.credit.tendies" = "Định dạng hình nền .tendies";
-"m7c.credit.worse_query" = "Kỹ thuật vượt sandbox";
-"m7c.credit.wqfiles" = "Nền tảng: duyệt file, sao lưu, trình sửa, truy cập worse_query";
 "m7c.log" = "Log";
 "m7c.tool.patches" = "Bản vá";
 "m7c.tool.patches_meta" = ".3105 · .tendies";
@@ -190,3 +182,6 @@
 "wallpaper.store_summary" = "Kho %@ · %lld extension · %lld hình nền";
 "wallpaper.title" = "Hình nền";
 "wallpaper.try_again" = "Kiểm tra lại";
+"m7c.about.summary" = "Duyệt, sao lưu, sửa dữ liệu app, áp dụng bản vá và hình nền trên iOS 26 tới 27.3 beta 1. Không cần jailbreak.";
+"m7c.about.license_title" = "Giấy phép";
+"m7c.about.license" = "Phần mềm tự do theo giấy phép GNU GPL v3.0 trở lên, không kèm bất kỳ bảo hành nào. Font chữ Open Sans (SIL Open Font License 1.1).";

@@ -43,6 +43,7 @@
 #import "WQCrash.h"
 #import "M7C/Host/M7CAccess.h"
 #import "M7C/Host/M7CHost.h"
+#import "M7C/Host/M7CStyle.h"
 #import <AVKit/AVKit.h>
 #import <AVFoundation/AVFoundation.h>
 #import <objc/runtime.h>
@@ -5601,15 +5602,19 @@ static NSArray<UIColor *> *WQPrismTone(NSString *tone)
 {
     NSArray<UIColor *> *themed = wq_theme_tile_colors(tone ?: @"blue");
     if (themed.count == 2) return themed;
-    if ([tone isEqualToString:@"violet"]) return @[[UIColor colorWithRed:0.71 green:0.61 blue:1.00 alpha:1], [UIColor colorWithRed:0.43 green:0.31 blue:0.91 alpha:1]];
-    if ([tone isEqualToString:@"mint"])   return @[[UIColor colorWithRed:0.38 green:0.92 blue:0.80 alpha:1], [UIColor colorWithRed:0.04 green:0.67 blue:0.55 alpha:1]];
-    if ([tone isEqualToString:@"amber"])  return @[[UIColor colorWithRed:1.00 green:0.84 blue:0.54 alpha:1], [UIColor colorWithRed:0.88 green:0.55 blue:0.09 alpha:1]];
-    if ([tone isEqualToString:@"pink"])   return @[[UIColor colorWithRed:1.00 green:0.62 blue:0.80 alpha:1], [UIColor colorWithRed:0.87 green:0.23 blue:0.53 alpha:1]];
-    if ([tone isEqualToString:@"sky"])    return @[[UIColor colorWithRed:0.54 green:0.85 blue:1.00 alpha:1], [UIColor colorWithRed:0.17 green:0.58 blue:0.91 alpha:1]];
-    if ([tone isEqualToString:@"orange"]) return @[[UIColor colorWithRed:1.00 green:0.73 blue:0.49 alpha:1], [UIColor colorWithRed:0.89 green:0.42 blue:0.12 alpha:1]];
-    if ([tone isEqualToString:@"indigo"]) return @[[UIColor colorWithRed:0.55 green:0.55 blue:1.00 alpha:1], [UIColor colorWithRed:0.26 green:0.25 blue:0.79 alpha:1]];
-    if ([tone isEqualToString:@"gray"])   return @[[UIColor colorWithRed:0.67 green:0.71 blue:0.80 alpha:1], [UIColor colorWithRed:0.35 green:0.40 blue:0.49 alpha:1]];
-    return @[[UIColor colorWithRed:0.50 green:0.65 blue:1.00 alpha:1], [UIColor colorWithRed:0.24 green:0.38 blue:0.90 alpha:1]];
+    // M7C10: GitHub's label colors: [the symbol's color, the fill's color].
+    UIColor *(^rgb)(uint32_t) = ^UIColor *(uint32_t v) {
+        return [UIColor colorWithRed:((v >> 16) & 0xff) / 255.0 green:((v >> 8) & 0xff) / 255.0 blue:(v & 0xff) / 255.0 alpha:1];
+    };
+    if ([tone isEqualToString:@"violet"]) return @[rgb(0xBC8CFF), rgb(0x8957E5)];
+    if ([tone isEqualToString:@"mint"])   return @[rgb(0x3FB950), rgb(0x238636)];
+    if ([tone isEqualToString:@"amber"])  return @[rgb(0xD29922), rgb(0x9E6A03)];
+    if ([tone isEqualToString:@"pink"])   return @[rgb(0xF778BA), rgb(0xBF4B8A)];
+    if ([tone isEqualToString:@"sky"])    return @[rgb(0x79C0FF), rgb(0x388BFD)];
+    if ([tone isEqualToString:@"orange"]) return @[rgb(0xF0883E), rgb(0xBD561D)];
+    if ([tone isEqualToString:@"indigo"]) return @[rgb(0xA5A5FF), rgb(0x6E40C9)];
+    if ([tone isEqualToString:@"gray"])   return @[rgb(0x8B949E), rgb(0x6E7681)];
+    return @[rgb(0x58A6FF), rgb(0x1F6FEB)];
 }
 
 @interface WQPrismGlassView : UIView
@@ -5623,21 +5628,21 @@ static NSArray<UIColor *> *WQPrismTone(NSString *tone)
 
 - (void)themeChanged
 {
-    self.backgroundColor = wq_theme_card() ?: [UIColor colorWithWhite:0.42 alpha:0.055];
+    self.backgroundColor = wq_theme_card() ?: UIColor.secondarySystemBackgroundColor;   // M7C10: flat card
 }
 
 - (instancetype)initWithRadius:(CGFloat)radius
 {
     if ((self = [super initWithFrame:CGRectZero])) {
         self.translatesAutoresizingMaskIntoConstraints = NO;
-        self.layer.cornerRadius = radius;
+        self.layer.cornerRadius = MIN(radius, 12);   // M7C10: GitHub-like corners
         self.layer.cornerCurve = kCACornerCurveContinuous;
         self.clipsToBounds = YES;
-        self.backgroundColor = wq_theme_card() ?: [UIColor colorWithWhite:0.42 alpha:0.055];
+        self.backgroundColor = wq_theme_card() ?: UIColor.secondarySystemBackgroundColor;
         [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(themeChanged)
                                                    name:WQThemeChangedNotification object:nil];
 
-        _effect = [[UIVisualEffectView alloc] initWithEffect:[UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemMaterial]];
+        _effect = [[UIVisualEffectView alloc] initWithEffect:nil];   // M7C10: flat, no blur
         _effect.translatesAutoresizingMaskIntoConstraints = NO;
         _effect.userInteractionEnabled = NO;
         [self addSubview:_effect];
@@ -5667,11 +5672,9 @@ static NSArray<UIColor *> *WQPrismTone(NSString *tone)
 
 - (void)updateBorder
 {
-    BOOL dark = self.traitCollection.userInterfaceStyle != UIUserInterfaceStyleLight;
-    CGFloat scale = self.traitCollection.displayScale;
-    if (scale <= 0) scale = 3.0;
-    self.layer.borderWidth = 1.0 / scale;
-    self.layer.borderColor = [UIColor colorWithWhite:(dark ? 1.0 : 0.0) alpha:(dark ? 0.14 : 0.08)].CGColor;
+    // M7C10: GitHub's 1 pt border.
+    self.layer.borderWidth = 1.0;
+    self.layer.borderColor = [UIColor.separatorColor resolvedColorWithTraitCollection:self.traitCollection].CGColor;
 }
 
 @end
@@ -5688,8 +5691,11 @@ static NSArray<UIColor *> *WQPrismTone(NSString *tone)
 
 - (void)themeChanged
 {
+    // M7C10: a quiet tinted square with the symbol in the tone's color.
     NSArray<UIColor *> *colors = WQPrismTone(_tone);
-    _gradient.colors = @[(id)colors[0].CGColor, (id)colors[1].CGColor];
+    UIColor *fill = [colors[1] colorWithAlphaComponent:0.18];
+    _gradient.colors = @[(id)fill.CGColor, (id)fill.CGColor];
+    _imageView.tintColor = colors[0];
 }
 
 - (instancetype)initWithSymbol:(NSString *)symbol tone:(NSString *)tone size:(CGFloat)size
@@ -5713,7 +5719,7 @@ static NSArray<UIColor *> *WQPrismTone(NSString *tone)
                                                                                          weight:UIImageSymbolWeightSemibold];
         _imageView = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:symbol withConfiguration:cfg]];
         _imageView.translatesAutoresizingMaskIntoConstraints = NO;
-        _imageView.tintColor = UIColor.whiteColor;
+        _imageView.tintColor = WQPrismTone(_tone)[0];
         _imageView.contentMode = UIViewContentModeScaleAspectFit;
         [self addSubview:_imageView];
         [NSLayoutConstraint activateConstraints:@[
@@ -6439,41 +6445,7 @@ static NSString *m7c_tool_title(NSString *key)
     version.textColor = UIColor.tertiaryLabelColor;
     version.textAlignment = NSTextAlignmentCenter;
 
-    UIButtonConfiguration *linkCfg = [UIButtonConfiguration plainButtonConfiguration];
-    linkCfg.title = @"GitHub";
-    linkCfg.image = [UIImage systemImageNamed:@"chevron.left.forwardslash.chevron.right"];
-    linkCfg.imagePadding = 4;
-    linkCfg.buttonSize = UIButtonConfigurationSizeSmall;
-    linkCfg.baseForegroundColor = UIColor.secondaryLabelColor;
-    UIButton *github = [UIButton buttonWithConfiguration:linkCfg primaryAction:[UIAction actionWithHandler:^(UIAction *__unused a) {
-        [UIApplication.sharedApplication openURL:[NSURL URLWithString:@"https://github.com/kolbicz"] options:@{} completionHandler:nil];
-    }]];
-
-    UIButtonConfiguration *xcfg = [UIButtonConfiguration plainButtonConfiguration];
-    xcfg.title = @"@_kolbicz";
-    xcfg.image = [UIImage systemImageNamed:@"at"];
-    xcfg.imagePadding = 4;
-    xcfg.buttonSize = UIButtonConfigurationSizeSmall;
-    xcfg.baseForegroundColor = UIColor.secondaryLabelColor;
-    UIButton *x = [UIButton buttonWithConfiguration:xcfg primaryAction:[UIAction actionWithHandler:^(UIAction *__unused a) {
-        [UIApplication.sharedApplication openURL:[NSURL URLWithString:@"https://x.com/_kolbicz"] options:@{} completionHandler:nil];
-    }]];
-
-    UIStackView *links = [[UIStackView alloc] initWithArrangedSubviews:@[github, x]];
-    links.axis = UILayoutConstraintAxisHorizontal;
-    links.spacing = 12;
-    links.alignment = UIStackViewAlignmentCenter;
-
-    UIButtonConfiguration *creditCfg = [UIButtonConfiguration plainButtonConfiguration];
-    creditCfg.attributedTitle = [[NSAttributedString alloc] initWithString:WQLocalized(@"Sandbox escape: worse_query by @forcequitOS")
-        attributes:@{NSFontAttributeName: [UIFont preferredFontForTextStyle:UIFontTextStyleCaption2]}];
-    creditCfg.buttonSize = UIButtonConfigurationSizeSmall;
-    creditCfg.baseForegroundColor = UIColor.tertiaryLabelColor;
-    UIButton *credit = [UIButton buttonWithConfiguration:creditCfg primaryAction:[UIAction actionWithHandler:^(UIAction *__unused a) {
-        [UIApplication.sharedApplication openURL:[NSURL URLWithString:@"https://x.com/forcequitOS"] options:@{} completionHandler:nil];
-    }]];
-
-    UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:@[version, links, credit]];
+    UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:@[version]];
     stack.axis = UILayoutConstraintAxisVertical;
     stack.alignment = UIStackViewAlignmentCenter;
     stack.spacing = 7;
@@ -7579,42 +7551,16 @@ static NSString *const kWQTroubleshootingFooter =
     return wq_start_screen_show_warnings(self, checks, then);
 }
 
-// "by kolbicz" with GitHub and X links, under the last section.
+// M7C10: the app's name and version under the last section.
 - (UIView *)authorFooter
 {
-    UIView *footer = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 320, 128)];
+    UIView *footer = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 320, 64)];
     UILabel *by = [UILabel new];
-    // M7C10: credits the WQ Files release M7C10 is built on, not M7C10's version.
-    by.text = WQLocalizedFormat(@"WQ Files %@ (%@) by kolbicz", @"0.9.51", @"125");
+    by.text = wq_app_version_line();
     by.font = [UIFont preferredFontForTextStyle:UIFontTextStyleFootnote];
     by.textColor = UIColor.secondaryLabelColor;
 
-    UIButton *(^link)(NSString *, NSString *, NSString *) = ^UIButton *(NSString *title, NSString *symbol, NSString *url) {
-        UIButtonConfiguration *cfg = [UIButtonConfiguration tintedButtonConfiguration];
-        cfg.title = title;
-        cfg.image = [UIImage systemImageNamed:symbol];
-        cfg.imagePadding = 6;
-        cfg.cornerStyle = UIButtonConfigurationCornerStyleCapsule;
-        cfg.buttonSize = UIButtonConfigurationSizeSmall;
-        return [UIButton buttonWithConfiguration:cfg primaryAction:[UIAction actionWithHandler:^(UIAction *__unused a) {
-            [UIApplication.sharedApplication openURL:[NSURL URLWithString:url] options:@{} completionHandler:nil];
-        }]];
-    };
-    UIStackView *links = [[UIStackView alloc] initWithArrangedSubviews:@[
-        link(@"GitHub", @"chevron.left.forwardslash.chevron.right", @"https://github.com/kolbicz"),
-        link(@"@_kolbicz", @"at", @"https://x.com/_kolbicz"),
-    ]];
-    links.spacing = 12;
-
-    UIButtonConfiguration *creditCfg = [UIButtonConfiguration plainButtonConfiguration];
-    creditCfg.attributedTitle = [[NSAttributedString alloc] initWithString:WQLocalized(@"Sandbox escape: worse_query by @forcequitOS")
-        attributes:@{NSFontAttributeName: [UIFont preferredFontForTextStyle:UIFontTextStyleFootnote]}];
-    creditCfg.buttonSize = UIButtonConfigurationSizeSmall;
-    UIButton *credit = [UIButton buttonWithConfiguration:creditCfg primaryAction:[UIAction actionWithHandler:^(UIAction *__unused a) {
-        [UIApplication.sharedApplication openURL:[NSURL URLWithString:@"https://x.com/forcequitOS"] options:@{} completionHandler:nil];
-    }]];
-
-    UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:@[by, links, credit]];
+    UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:@[by]];
     stack.axis = UILayoutConstraintAxisVertical;
     stack.alignment = UIStackViewAlignmentCenter;
     stack.spacing = 8;
@@ -8010,7 +7956,7 @@ static NSString *const kWQTroubleshootingFooter =
             [self.navigationController pushViewController:[WQLogViewController new] animated:YES];
             break;
         case 3:
-            [UIApplication.sharedApplication openURL:[NSURL URLWithString:@"https://github.com/kolbicz/WQFiles#signing-the-app-group"]
+            [UIApplication.sharedApplication openURL:[NSURL URLWithString:@"https://github.com/iOSVNNews/m7c10#install"]
                                              options:@{} completionHandler:nil];
             break;
         case 4:
@@ -8069,25 +8015,18 @@ static BOOL wq_ios_supported(void)
     title.numberOfLines = 0;
 
     UILabel *body = [UILabel new];
-    body.text = WQLocalized(@"WQ Files needs iOS 26 or 27. The sandbox escape it uses only exists there, so on this version every folder stays closed.\n\nOn iOS 17 and 18, Cyanide can browse these folders.");
+    // M7C10: the first paragraph only (the second pointed to another app).
+    body.text = [WQLocalized(@"WQ Files needs iOS 26 or 27. The sandbox escape it uses only exists there, so on this version every folder stays closed.\n\nOn iOS 17 and 18, Cyanide can browse these folders.") componentsSeparatedByString:@"\n\n"].firstObject;
     body.font = [UIFont preferredFontForTextStyle:UIFontTextStyleBody];
     body.adjustsFontForContentSizeCategory = YES;
     body.textColor = UIColor.secondaryLabelColor;
     body.textAlignment = NSTextAlignmentCenter;
     body.numberOfLines = 0;
 
-    UIButtonConfiguration *config = [UIButtonConfiguration filledButtonConfiguration];
-    config.title = WQLocalized(@"Cyanide on GitHub");
-    config.cornerStyle = UIButtonConfigurationCornerStyleCapsule;
-    UIButton *cyanide = [UIButton buttonWithConfiguration:config primaryAction:[UIAction actionWithHandler:^(UIAction *__unused a) {
-        [UIApplication.sharedApplication openURL:[NSURL URLWithString:@"https://github.com/kolbicz/Cyanide"] options:@{} completionHandler:nil];
-    }]];
-
-    UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:@[icon, title, body, cyanide]];
+    UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:@[icon, title, body]];
     stack.axis = UILayoutConstraintAxisVertical;
     stack.alignment = UIStackViewAlignmentCenter;
     stack.spacing = 16;
-    [stack setCustomSpacing:28 afterView:body];
     stack.translatesAutoresizingMaskIntoConstraints = NO;
     [self.view addSubview:stack];
     UILayoutGuide *g = self.view.readableContentGuide;
@@ -8096,7 +8035,7 @@ static BOOL wq_ios_supported(void)
         [stack.trailingAnchor constraintEqualToAnchor:g.trailingAnchor constant:-8],
         [stack.centerYAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.centerYAnchor],
     ]];
-    wq_log(@"iOS %@ is not supported (WQ Files needs iOS 26 or 27); nothing is scanned", version);
+    wq_log(@"iOS %@ is not supported (M7C10 needs iOS 26 or 27); nothing is scanned", version);
 }
 
 @end
@@ -8164,7 +8103,7 @@ static BOOL wq_crashed_last_run_take(void);
 {
     WQTheme *theme = wq_active_theme();
     BOOL accent = [theme appearanceDark:YES].accent || [theme appearanceDark:NO].accent;
-    self.window.tintColor = accent ? wq_theme_accent() : nil;
+    self.window.tintColor = accent ? wq_theme_accent() : m7c_color(M7CColorAccent);   // M7C10: GitHub blue
 }
 
 // A .wqtheme, inspector .zip, .3105 patch or .tendies wallpaper package
@@ -8469,6 +8408,7 @@ static BOOL wq_crashed_last_run_take(void)
 int main(int argc, char *argv[])
 {
     @autoreleasepool {
+        m7c_style_install();   // M7C10: GitHub-dark colors and Open Sans, before any screen
         // Container folders get their bundle id from the LaunchServices database
         // when the identifier attribute can't be read (iOS 27.2).
         wq_set_container_label_resolver(wq_bundle_id_for_container);

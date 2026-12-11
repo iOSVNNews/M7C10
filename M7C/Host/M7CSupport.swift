@@ -6,7 +6,7 @@
 import Foundation
 
 func log(_ msg: String) {
-    m7c_log("[3105] " + msg)
+    m7c_log("[patch] " + msg)
 }
 
 /// 3105's openApplicationForBundleID (helpers/AppIconHelper.m), now in M7CAccess.

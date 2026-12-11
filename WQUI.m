@@ -43,7 +43,7 @@ NSString *wq_device_line(void)
 NSString *wq_app_version_line(void)
 {
     NSDictionary *info = NSBundle.mainBundle.infoDictionary;
-    return [NSString stringWithFormat:@"WQ Files %@ (%@)", info[@"CFBundleShortVersionString"] ?: @"?", info[@"CFBundleVersion"] ?: @"?"];
+    return [NSString stringWithFormat:@"M7C10 %@ (%@)", info[@"CFBundleShortVersionString"] ?: @"?", info[@"CFBundleVersion"] ?: @"?"];
 }
 
 const CGFloat kWQDeviceStripHeight = 46;
@@ -164,7 +164,7 @@ static UIImage *wq_real_icon(NSString *bundleID)
     @synchronized (guard) { known = [placeholders copy]; }
     for (NSData *placeholder in known) if (wq_icon_fingerprints_match(fp, placeholder)) return nil;
     if (known.count && !wq_icon_fingerprint_looks_blank(fp)) return raw;
-    NSData *current = wq_icon_fingerprint(wq_raw_icon(@"cz.kolbi.wqfiles.no-such-app"));
+    NSData *current = wq_icon_fingerprint(wq_raw_icon(@"vn.iosvn.m7c10.no-such-app"));
     if (!current) return raw;
     @synchronized (guard) {
         BOOL seen = NO;
@@ -1119,8 +1119,10 @@ WQPrismPalette *wq_prism_palette(BOOL dark)
     if (plain) {
         // Plain black (dark) or white (light) like the classic design, or the
         // picked color kept dark or pale enough for text.
+        // M7C10: GitHub's page colors.
         UIColor *color = custom ? wq_tinted(custom, dark, dark ? 0.32 : 0.14, 1)
-                                : (dark ? UIColor.blackColor : UIColor.whiteColor);
+                                : (dark ? [UIColor colorWithRed:0x0D / 255.0 green:0x11 / 255.0 blue:0x17 / 255.0 alpha:1]
+                                        : [UIColor colorWithRed:0xF6 / 255.0 green:0xF8 / 255.0 blue:0xFA / 255.0 alpha:1]);
         p.baseTop = p.baseBottom = color;
         p.glows = @[];
         return p;
@@ -1140,17 +1142,13 @@ WQPrismPalette *wq_prism_palette(BOOL dark)
         p.glows = glows;
         return p;
     }
+    // M7C10: a flat GitHub page, no gradient and no glows.
     if (dark) {
-        p.baseTop = [UIColor colorWithRed:0.024 green:0.033 blue:0.062 alpha:1];
-        p.baseBottom = [UIColor colorWithRed:0.043 green:0.063 blue:0.125 alpha:1];
-        p.glows = @[[UIColor colorWithRed:0.30 green:0.42 blue:0.95 alpha:0.62], [UIColor colorWithRed:0.55 green:0.36 blue:0.95 alpha:0.48],
-                    [UIColor colorWithRed:0.12 green:0.76 blue:0.66 alpha:0.32], [UIColor colorWithRed:0.95 green:0.34 blue:0.60 alpha:0.22]];
+        p.baseTop = p.baseBottom = [UIColor colorWithRed:0x0D / 255.0 green:0x11 / 255.0 blue:0x17 / 255.0 alpha:1];
     } else {
-        p.baseTop = [UIColor colorWithRed:0.92 green:0.95 blue:1.0 alpha:1];
-        p.baseBottom = [UIColor colorWithRed:0.86 green:0.91 blue:1.0 alpha:1];
-        p.glows = @[[UIColor colorWithRed:0.56 green:0.69 blue:1.0 alpha:0.48], [UIColor colorWithRed:0.78 green:0.65 blue:1.0 alpha:0.38],
-                    [UIColor colorWithRed:0.52 green:0.92 blue:0.84 alpha:0.30], [UIColor colorWithRed:1.0 green:0.72 blue:0.84 alpha:0.24]];
+        p.baseTop = p.baseBottom = [UIColor colorWithRed:0xF6 / 255.0 green:0xF8 / 255.0 blue:0xFA / 255.0 alpha:1];
     }
+    p.glows = @[];
     return p;
 }
 

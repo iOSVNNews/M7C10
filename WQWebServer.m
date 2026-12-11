@@ -446,7 +446,7 @@ static NSString *WQWebRealPath(NSString *path)
         if (headers[@"authorization"]) usleep(800000);   // slows down guessing
         [self respond:fd status:401 type:@"text/plain; charset=utf-8"
                  body:[WQLocalized(@"WQ Files: password required.") dataUsingEncoding:NSUTF8StringEncoding]
-                 head:isHead extra:@{@"WWW-Authenticate": @"Basic realm=\"WQ Files\", charset=\"UTF-8\""}];
+                 head:isHead extra:@{@"WWW-Authenticate": @"Basic realm=\"M7C10\", charset=\"UTF-8\""}];
         return;
     }
     if ([method isEqualToString:@"PUT"]) {
@@ -1137,7 +1137,7 @@ static NSString *WQWebTone(WQWebItem *item)
     return [NSString stringWithFormat:
         @"<!doctype html><html lang=\"%@\" dir=\"%@\"><head><meta charset=\"utf-8\">"
         "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta name=\"robots\" content=\"noindex\">"
-        "<title>%@ · WQ Files</title><style>%@</style></head><body%@><div class=\"wrap\">"
+        "<title>%@ · M7C10</title><style>%@</style></head><body%@><div class=\"wrap\">"
         "<div class=\"top\"><div class=\"brand\">WQ FILES · %@</div></div>%@</div>%@</body></html>",
         WQWebHTMLEscape(language), direction, WQWebHTMLEscape(title), [self styleSheet], attributes,
         WQWebHTMLEscape(WQLocalized(self.allowUploads ? @"Uploads on" : @"Read-only").uppercaseString), body, script];

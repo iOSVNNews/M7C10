@@ -83,7 +83,11 @@ public final class M7CHost: NSObject {
         let close: () -> Void = {
             DispatchQueue.main.async { box.controller?.dismiss(animated: true) }
         }
-        let root = make(close).environment(\.appLanguage, AppLanguage.current)
+        let root = make(close)
+            .environment(\.appLanguage, AppLanguage.current)
+            .font(.m7c(.body))
+            .tint(AppTheme.accent)
+            .preferredColorScheme(.dark)
         let controller = UIHostingController(rootView: root)
         controller.modalPresentationStyle = .fullScreen
         box.controller = controller

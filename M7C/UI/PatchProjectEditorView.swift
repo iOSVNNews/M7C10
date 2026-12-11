@@ -86,7 +86,7 @@ struct PatchProjectEditorView: View {
                                 ruleRow(rule)
                                 Spacer(minLength: 8)
                                 Image(systemName: "chevron.right")
-                                    .font(.caption.weight(.semibold))
+                                    .font(.m7c(.caption).weight(.semibold))
                                     .foregroundStyle(.tertiary)
                             }
                             .contentShape(Rectangle())
@@ -182,7 +182,7 @@ struct PatchProjectEditorView: View {
     private func ruleRow(_ rule: PatchRule) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(rule.bundleID)
-                .font(.subheadline.weight(.semibold))
+                .font(.m7c(.subheadline).weight(.semibold))
                 .foregroundStyle(.primary)
             Text(rule.relativePath)
                 .font(.caption.monospaced())
@@ -190,11 +190,11 @@ struct PatchProjectEditorView: View {
                 .lineLimit(2)
             if rule.hasReplacement {
                 Text(rule.replacementFilename)
-                    .font(.caption)
+                    .font(.m7c(.caption))
                     .foregroundStyle(AppTheme.accent)
             } else {
                 Label(language.text("patch.replacement_required"), systemImage: "exclamationmark.circle.fill")
-                    .font(.caption.weight(.semibold))
+                    .font(.m7c(.caption).weight(.semibold))
                     .foregroundStyle(.orange)
             }
         }
@@ -334,12 +334,12 @@ struct PatchRuleEditorView: View {
                                 Text(language.text(replacementFilename.isEmpty
                                      ? "patch.replacement_required"
                                      : "patch.change_replacement"))
-                                    .font(.caption)
+                                    .font(.m7c(.caption))
                                     .foregroundStyle(replacementFilename.isEmpty ? Color.orange : Color.secondary)
                             }
                             Spacer()
                             Image(systemName: "chevron.right")
-                                .font(.caption.weight(.semibold))
+                                .font(.m7c(.caption).weight(.semibold))
                                 .foregroundStyle(.tertiary)
                         }
                         .contentShape(Rectangle())
@@ -349,7 +349,7 @@ struct PatchRuleEditorView: View {
                         HStack(spacing: 10) {
                             ProgressView()
                             Text(language.text("patch.importing_replacement"))
-                                .font(.subheadline)
+                                .font(.m7c(.subheadline))
                                 .foregroundStyle(.secondary)
                         }
                     }

@@ -149,6 +149,7 @@ struct PatchProjectsView: View {
                     }
                 }
                 .listStyle(.insetGrouped)
+            .m7cList()
             }
             .navigationTitle(language.text("tab.installed"))
             .navigationBarTitleDisplayMode(.inline)
@@ -302,7 +303,7 @@ struct PatchProjectsView: View {
             AppRowIcon(systemName: wallpaperSymbol)
             VStack(alignment: .leading, spacing: 3) {
                 Text(package.displayName)
-                    .font(.body.weight(.semibold))
+                    .font(.m7c(.body).weight(.semibold))
                     .foregroundStyle(.primary)
                     .lineLimit(1)
                 InstalledContentKindBadge(kind: .wallpaper, language: language)
@@ -314,7 +315,7 @@ struct PatchProjectsView: View {
                         countStyle: .file
                     )
                 ))
-                .font(.caption)
+                .font(.m7c(.caption))
                 .foregroundStyle(.secondary)
             }
         }
@@ -409,9 +410,9 @@ struct PatchProjectsView: View {
                 .font(.system(size: AppTheme.emptyIconSize, weight: .light))
                 .foregroundStyle(AppTheme.accent)
             Text(language.text("installed.empty_title"))
-                .font(.headline)
+                .font(.m7c(.headline))
             Text(language.text("installed.empty_message"))
-                .font(.subheadline)
+                .font(.m7c(.subheadline))
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
             Button(language.text("patch.new")) { showCreate = true }
@@ -426,7 +427,7 @@ struct PatchProjectsView: View {
         VStack(spacing: 12) {
             ProgressView()
             Text(language.text("installed.loading"))
-                .font(.subheadline)
+                .font(.m7c(.subheadline))
                 .foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity)
@@ -439,9 +440,9 @@ struct PatchProjectsView: View {
                 .font(.system(size: AppTheme.emptyIconSize, weight: .light))
                 .foregroundStyle(.secondary)
             Text(language.text("patch.search_empty"))
-                .font(.headline)
+                .font(.m7c(.headline))
             Text(language.text("patch.search_empty_message"))
-                .font(.subheadline)
+                .font(.m7c(.subheadline))
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
         }
@@ -465,29 +466,29 @@ private struct PatchProjectRow: View {
             AppRowIcon(systemName: item.isLocked ? "lock.doc.fill" : "shippingbox.fill")
             VStack(alignment: .leading, spacing: 3) {
                 Text(item.project?.name ?? language.text("patch.locked_project"))
-                    .font(.body.weight(.semibold))
+                    .font(.m7c(.body).weight(.semibold))
                     .foregroundStyle(.primary)
                     .lineLimit(1)
                 InstalledContentKindBadge(kind: .patch, language: language)
                 if let author = item.project?.author, !author.isEmpty {
                     Text(language.text("patch.by_author", author))
-                        .font(.caption)
+                        .font(.m7c(.caption))
                         .foregroundStyle(.secondary)
                 }
                 Text(rowDetail)
-                    .font(.caption)
+                    .font(.m7c(.caption))
                     .foregroundStyle(.secondary)
             }
             Spacer()
             if item.summary.isPasswordProtected {
                 Image(systemName: "key.fill")
-                    .font(.caption)
+                    .font(.m7c(.caption))
                     .foregroundStyle(.secondary)
                     .accessibilityLabel(language.text("patch.password_protected"))
             }
             if item.project?.isPrivate == true {
                 Image(systemName: "eye.slash.fill")
-                    .font(.caption)
+                    .font(.m7c(.caption))
                     .foregroundStyle(AppTheme.accent)
                     .accessibilityLabel(language.text("patch.private"))
             }
@@ -540,7 +541,7 @@ private struct InstalledContentKindBadge: View {
                 .accessibilityHidden(true)
             Text(language.text(kind.localizationKey))
         }
-            .font(.caption2.weight(.semibold))
+            .font(.m7c(.caption2).weight(.semibold))
             .foregroundStyle(AppTheme.accent)
             .padding(.horizontal, 8)
             .frame(height: 24)
@@ -570,7 +571,7 @@ struct PatchUnlockView: View {
                         }
                     if let errorKey = store.unlockErrorKey {
                         Text(language.text(errorKey))
-                            .font(.footnote)
+                            .font(.m7c(.footnote))
                             .foregroundStyle(.red)
                     }
                 } footer: {
@@ -684,9 +685,9 @@ private struct PatchProjectDetailView: View {
                                 .font(.system(size: 30, weight: .medium))
                                 .foregroundStyle(AppTheme.accent)
                             Text(language.text("patch.private_hidden_title"))
-                                .font(.headline)
+                                .font(.m7c(.headline))
                             Text(language.text("patch.private_hidden_message"))
-                                .font(.subheadline)
+                                .font(.m7c(.subheadline))
                                 .foregroundStyle(.secondary)
                                 .multilineTextAlignment(.center)
                         }
@@ -736,7 +737,7 @@ private struct PatchProjectDetailView: View {
                                     ruleSummary(rule)
                                     Spacer(minLength: 8)
                                     Image(systemName: "chevron.right")
-                                        .font(.caption.weight(.semibold))
+                                        .font(.m7c(.caption).weight(.semibold))
                                         .foregroundStyle(.tertiary)
                                 }
                                 .contentShape(Rectangle())
@@ -759,7 +760,7 @@ private struct PatchProjectDetailView: View {
                         Text(language.text(item.summary.isPasswordProtected
                             ? "patch.password_locked"
                             : "patch.no_password"))
-                            .font(.subheadline)
+                            .font(.m7c(.subheadline))
                     }
                 }
 
@@ -797,6 +798,7 @@ private struct PatchProjectDetailView: View {
             }
         }
         .listStyle(.insetGrouped)
+            .m7cList()
         .navigationTitle(item?.project?.name ?? language.text("patch.title"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -906,21 +908,21 @@ private struct PatchProjectDetailView: View {
                 .multilineTextAlignment(.trailing)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .font(.subheadline)
+        .font(.m7c(.subheadline))
         .padding(.vertical, 5)
     }
 
     private func ruleSummary(_ rule: PatchRule) -> some View {
         VStack(alignment: .leading, spacing: 5) {
             Text(rule.bundleID)
-                .font(.subheadline.weight(.semibold))
+                .font(.m7c(.subheadline).weight(.semibold))
                 .foregroundStyle(.primary)
             Text(rule.relativePath)
                 .font(.caption.monospaced())
                 .foregroundStyle(.secondary)
                 .lineLimit(2)
             Label(rule.replacementFilename, systemImage: "arrow.triangle.2.circlepath")
-                .font(.caption)
+                .font(.m7c(.caption))
                 .foregroundStyle(AppTheme.accent)
         }
         .padding(.vertical, 3)

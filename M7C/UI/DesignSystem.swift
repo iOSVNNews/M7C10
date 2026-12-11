@@ -1,15 +1,22 @@
 import SwiftUI
 
+// M7C10: GitHub-dark colors and Open Sans (see M7C/Host/M7CStyle.m for UIKit).
 enum AppTheme {
-    static let accent = Color(
-        uiColor: UIColor { traits in
-            traits.userInterfaceStyle == .dark
-                ? UIColor(red: 1.00, green: 0.64, blue: 0.42, alpha: 1.00)
-                : UIColor(red: 0.85, green: 0.42, blue: 0.20, alpha: 1.00)
-        }
-    )
-    static let pageBackground = Color(uiColor: .systemBackground)
-    static let consoleBackground = Color(uiColor: .secondarySystemBackground)
+    static func rgb(_ value: UInt32) -> Color {
+        Color(
+            red: Double((value >> 16) & 0xff) / 255,
+            green: Double((value >> 8) & 0xff) / 255,
+            blue: Double(value & 0xff) / 255
+        )
+    }
+
+    static let accent = rgb(0x2F81F7)
+    static let pageBackground = rgb(0x0D1117)
+    static let surface = rgb(0x161B22)
+    static let raised = rgb(0x21262D)
+    static let border = rgb(0x30363D)
+    static let textMuted = rgb(0x8B949E)
+    static let consoleBackground = rgb(0x161B22)
     static let pageInset: CGFloat = 16
     static let rowIconSize: CGFloat = 17
     static let rowIconFrame: CGFloat = 28
@@ -19,7 +26,7 @@ enum AppTheme {
     static let appIconSize: CGFloat = 32
     static let emptyIconSize: CGFloat = 30
     static let selectionIconSize: CGFloat = 18
-    static let contentCardCornerRadius: CGFloat = 20
+    static let contentCardCornerRadius: CGFloat = 12
     static let contentCardInset: CGFloat = 16
     static let contentCardPadding: CGFloat = 16
 }
@@ -30,10 +37,7 @@ struct AppCardBorder: View {
             cornerRadius: AppTheme.contentCardCornerRadius,
             style: .continuous
         )
-        .strokeBorder(
-            Color(uiColor: .separator).opacity(0.22),
-            lineWidth: 0.5
-        )
+        .strokeBorder(AppTheme.border, lineWidth: 1)
         .accessibilityHidden(true)
     }
 }
@@ -70,7 +74,7 @@ struct AppSearchField: View {
                 .accessibilityHidden(true)
 
             TextField(prompt, text: $text)
-                .font(.body)
+                .font(.m7c(.body))
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .submitLabel(.search)
@@ -89,13 +93,11 @@ struct AppSearchField: View {
         }
         .padding(.horizontal, 11)
         .frame(minHeight: 36)
-        .background(
-            Color(uiColor: .secondarySystemFill),
-            in: RoundedRectangle(cornerRadius: 10, style: .continuous)
-        )
+        .background(AppTheme.pageBackground, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(AppTheme.border, lineWidth: 1))
         .padding(.horizontal, AppTheme.pageInset)
         .padding(.vertical, 8)
-        .background(.bar)
+        .background(AppTheme.pageBackground)
     }
 }
 
@@ -112,7 +114,7 @@ struct AppLogo: View {
                     .scaledToFill()
             } else {
                 Image(systemName: "slider.horizontal.3")
-                    .font(.title2.weight(.semibold))
+                    .font(.m7c(.title2).weight(.semibold))
                     .foregroundStyle(.white)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(AppTheme.accent)
@@ -121,5 +123,35 @@ struct AppLogo: View {
         .frame(width: size, height: size)
         .clipShape(RoundedRectangle(cornerRadius: size * 0.22, style: .continuous))
         .accessibilityHidden(true)
+    }
+}
+
+// M7C10: Open Sans for every text style, following Dynamic Type.
+extension Font {
+    static func m7c(_ style: Font.TextStyle) -> Font {
+        let size: CGFloat
+        var weight: Font.Weight = .regular
+        switch style {
+        case .largeTitle: size = 34; weight = .bold
+        case .title: size = 28; weight = .bold
+        case .title2: size = 22; weight = .bold
+        case .title3: size = 20; weight = .semibold
+        case .headline: size = 17; weight = .semibold
+        case .subheadline: size = 15
+        case .callout: size = 16
+        case .footnote: size = 13
+        case .caption: size = 12
+        case .caption2: size = 11
+        default: size = 17
+        }
+        return .custom("Open Sans", size: size * 0.95, relativeTo: style).weight(weight)
+    }
+}
+
+// M7C10: lists on the flat GitHub page with GitHub cells.
+extension View {
+    func m7cList() -> some View {
+        scrollContentBackground(.hidden)
+            .background(AppTheme.pageBackground)
     }
 }

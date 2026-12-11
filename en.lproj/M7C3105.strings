@@ -12,16 +12,8 @@
 "installed.kind.wallpaper" = "Wallpaper · .tendies";
 "installed.loading" = "Loading installed items…";
 "installed.search" = "Search patches or wallpapers";
-"m7c.about.credits" = "Made from";
-"m7c.about.license" = "GPL-3.0-or-later. M7C10 is made by iOSVN from the projects above; each keeps its own copyright. Not affiliated with their authors.";
-"m7c.about.summary" = "WQ Files' file tools with 3105's patches and wallpapers, for iOS 26 to 27.3 beta 1, through worse_query. No jailbreak, no kernel exploit.";
 "m7c.about.title" = "About M7C10";
 "m7c.close" = "Close";
-"m7c.credit.3105" = "Patch (.3105) and wallpaper (.tendies) tools";
-"m7c.credit.kamui" = "Container enumeration with fsgetpath";
-"m7c.credit.tendies" = "The .tendies wallpaper format";
-"m7c.credit.worse_query" = "The sandbox technique";
-"m7c.credit.wqfiles" = "The base: file browser, backups, editors, worse_query access";
 "m7c.log" = "Log";
 "m7c.tool.patches" = "Patches";
 "m7c.tool.patches_meta" = ".3105 · .tendies";
@@ -110,7 +102,7 @@
 "patch.reset_message" = "All patch files were reset to the applied package state.";
 "patch.restore" = "Restore Originals";
 "patch.restore_changed_action" = "Restore Anyway";
-"patch.restore_changed_message" = "%lld files changed after the patch was applied:\n%@\n\n3105 will snapshot their current state and roll everything back if restoration fails.";
+"patch.restore_changed_message" = "%lld files changed after the patch was applied:\n%@\n\nM7C10 will snapshot their current state and roll everything back if restoration fails.";
 "patch.restore_changed_private_message" = "%lld private patch files changed after apply. Their paths remain hidden. M7C10 will snapshot the current state before restoring.";
 "patch.restore_changed_title" = "Some files have changed";
 "patch.restore_confirm_message" = "Close the target apps first. Files will return to their pre-patch state; files introduced by the patch will be removed.";
@@ -190,3 +182,6 @@
 "wallpaper.store_summary" = "Store %@ · %lld extensions · %lld wallpapers";
 "wallpaper.title" = "Wallpapers";
 "wallpaper.try_again" = "Check Again";
+"m7c.about.summary" = "Browse, back up and edit app data, and apply patches and wallpapers, on iOS 26 to 27.3 beta 1. No jailbreak.";
+"m7c.about.license_title" = "License";
+"m7c.about.license" = "Free software under the GNU General Public License v3.0 or later, without any warranty. The font is Open Sans (SIL Open Font License 1.1).";

@@ -36,6 +36,7 @@ struct WallpaperLabView: View {
                 packagesSection
             }
             .listStyle(.insetGrouped)
+            .m7cList()
             .navigationTitle(language.text("wallpaper.title"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { toolbarContent }
@@ -134,9 +135,9 @@ struct WallpaperLabView: View {
                         .font(.system(size: AppTheme.emptyIconSize, weight: .light))
                         .foregroundStyle(AppTheme.accent)
                     Text(language.text("wallpaper.empty_packages"))
-                        .font(.headline)
+                        .font(.m7c(.headline))
                     Text(language.text("wallpaper.empty_packages_message"))
-                        .font(.subheadline)
+                        .font(.m7c(.subheadline))
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
                     Button(language.text("wallpaper.import")) { showImporter = true }
@@ -171,7 +172,7 @@ struct WallpaperLabView: View {
             AppRowIcon(systemName: "photo.on.rectangle.angled")
             VStack(alignment: .leading, spacing: 3) {
                 Text(package.displayName)
-                    .font(.body.weight(.semibold))
+                    .font(.m7c(.body).weight(.semibold))
                     .foregroundStyle(.primary)
                     .lineLimit(1)
                 Text(
@@ -181,7 +182,7 @@ struct WallpaperLabView: View {
                         sizeText(package.payload.totalBytes)
                     )
                 )
-                .font(.caption)
+                .font(.m7c(.caption))
                 .foregroundStyle(.secondary)
             }
         }
@@ -220,7 +221,7 @@ struct WallpaperLabView: View {
                 VStack(spacing: 12) {
                     ProgressView()
                     Text(language.text(operationKey))
-                        .font(.subheadline.weight(.medium))
+                        .font(.m7c(.subheadline).weight(.medium))
                 }
                 .padding(.horizontal, 24)
                 .padding(.vertical, 18)
@@ -441,19 +442,19 @@ private struct WallpaperPackageDetailView: View {
                     )
                     VStack(alignment: .leading, spacing: 4) {
                         Text(package.displayName)
-                            .font(.title3.weight(.bold))
+                            .font(.m7c(.title3).weight(.bold))
                         Text(language.text(
                             "wallpaper.package_summary",
                             Int64(package.payload.descriptors.count),
                             sizeText(package.payload.totalBytes)
                         ))
-                        .font(.subheadline)
+                        .font(.m7c(.subheadline))
                         .foregroundStyle(.secondary)
                         Text(language.text(
                             "wallpaper.package_files",
                             Int64(package.payload.fileCount)
                         ))
-                        .font(.caption)
+                        .font(.m7c(.caption))
                         .foregroundStyle(.secondary)
                     }
                 }
@@ -464,7 +465,7 @@ private struct WallpaperPackageDetailView: View {
                 ForEach(package.payload.descriptors) { descriptor in
                     VStack(alignment: .leading, spacing: 4) {
                         Text(descriptor.directoryURL.lastPathComponent)
-                            .font(.body.weight(.semibold))
+                            .font(.m7c(.body).weight(.semibold))
                         Text(descriptor.extensionIdentifier)
                             .font(.caption.monospaced())
                             .foregroundStyle(.secondary)
@@ -472,7 +473,7 @@ private struct WallpaperPackageDetailView: View {
                         Text(
                             "\(descriptor.fileCount) · \(sizeText(descriptor.byteCount))"
                         )
-                        .font(.caption)
+                        .font(.m7c(.caption))
                         .foregroundStyle(.secondary)
                     }
                     .padding(.vertical, 3)
@@ -492,6 +493,7 @@ private struct WallpaperPackageDetailView: View {
             }
         }
         .listStyle(.insetGrouped)
+            .m7cList()
         .navigationTitle(package.displayName)
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -533,7 +535,7 @@ struct InstalledWallpaperPackageDetailView: View {
                 VStack(spacing: 12) {
                     ProgressView()
                     Text(language.text(operationKey))
-                        .font(.subheadline.weight(.medium))
+                        .font(.m7c(.subheadline).weight(.medium))
                 }
                 .padding(.horizontal, 24)
                 .padding(.vertical, 18)
@@ -719,9 +721,9 @@ struct WallpaperResetSettingsView: View {
                             ))
                             .foregroundStyle(AppTheme.accent)
                         Text(language.text("wallpaper.no_custom_title"))
-                            .font(.headline)
+                            .font(.m7c(.headline))
                         Text(language.text("wallpaper.no_custom_message"))
-                            .font(.subheadline)
+                            .font(.m7c(.subheadline))
                             .foregroundStyle(.secondary)
                             .multilineTextAlignment(.center)
                     }
@@ -731,6 +733,7 @@ struct WallpaperResetSettingsView: View {
             }
         }
         .listStyle(.insetGrouped)
+            .m7cList()
         .navigationTitle(language.text("wallpaper.reset"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -755,7 +758,7 @@ struct WallpaperResetSettingsView: View {
                 VStack(spacing: 12) {
                     ProgressView()
                     Text(language.text(operationKey))
-                        .font(.subheadline.weight(.medium))
+                        .font(.m7c(.subheadline).weight(.medium))
                 }
                 .padding(.horizontal, 24)
                 .padding(.vertical, 18)

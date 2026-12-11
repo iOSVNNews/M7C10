@@ -1,8 +1,8 @@
 {
   "name": "M7C10",
   "identifier": "vn.iosvn.m7c10.source",
-  "subtitle": "WQ Files + 3105 for iOS 26 and 27",
-  "description": "AltStore / SideStore source for M7C10 by iOSVN (WQ Files by kolbicz + Patch/Wallpaper from 3105 by YangJiii).",
+  "subtitle": "File and app-data manager for iOS 26 and 27",
+  "description": "AltStore / SideStore source for M7C10 by iOSVN.",
   "iconURL": "https://raw.githubusercontent.com/iOSVNNews/m7c10/main/icons/AppIcon1024.png",
   "website": "https://github.com/iOSVNNews/m7c10",
   "tintColor": "#1E8FC7",
@@ -14,19 +14,28 @@
       "name": "M7C10",
       "bundleIdentifier": "vn.iosvn.m7c10",
       "developerName": "iOSVN",
-      "subtitle": "WQ Files + 3105 (worse_query)",
-      "localizedDescription": "WQ Files' file browser, backups and editors with 3105's patches (.3105) and wallpapers (.tendies), for iOS 26 to 27.3 beta 1 through worse_query. No jailbreak, no kernel exploit. Needs a signer that keeps the App Group entitlement (AltStore, SideStore).",
+      "subtitle": "File and app-data manager for iOS 26 and 27",
+      "localizedDescription": "Browse, back up and edit other apps' data, apply patches (.3105) and wallpapers (.tendies), on iOS 26 to 27.3 beta 1. No jailbreak. Needs a signer that keeps the App Group entitlement (AltStore, SideStore).",
       "iconURL": "https://raw.githubusercontent.com/iOSVNNews/m7c10/main/icons/AppIcon1024.png",
       "tintColor": "#1E8FC7",
       "category": "utilities",
       "versions": [
+        {
+          "version": "1.1.0",
+          "buildVersion": "2",
+          "date": "2026-12-11",
+          "size": 0,
+          "downloadURL": "https://github.com/iOSVNNews/m7c10/releases/latest/download/M7C10.ipa",
+          "localizedDescription": "New look: dark GitHub colors, Open Sans, flat screens, new icon.",
+          "minOSVersion": "26.0"
+        },
         {
           "version": "1.0.0",
           "buildVersion": "1",
           "date": "2026-12-11",
           "size": 0,
           "downloadURL": "https://github.com/iOSVNNews/m7c10/releases/download/v1.0.0/M7C10.ipa",
-          "localizedDescription": "First M7C10 build: WQ Files 0.9.51 with Patch and Wallpaper from 3105.",
+          "localizedDescription": "First M7C10 build.",
           "minOSVersion": "26.0"
         }
       ],
