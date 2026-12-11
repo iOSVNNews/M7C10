@@ -1,4 +1,4 @@
-// M7C10: hands the screens taken from 3105 to WQ Files' UIKit code
+// M7C10: hands its Swift screens to WQ Files' UIKit code
 // (declared for Objective-C in M7CHost.h).
 // GPL-3.0-or-later.
 
@@ -65,6 +65,13 @@ public final class M7CHost: NSObject {
     @objc public static func wallpaperController() -> UIViewController {
         host { close in
             WallpaperLabView(onOpenSettings: close, onOpenLogs: { m7c_open_log() })
+        }
+    }
+
+    @MainActor
+    @objc public static func dialerThemeController() -> UIViewController {
+        host { close in
+            DialerThemeView(onOpenSettings: close, onOpenLogs: { m7c_open_log() })
         }
     }
 

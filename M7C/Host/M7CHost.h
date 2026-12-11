@@ -2,8 +2,7 @@
 //  M7CHost.h
 //  M7C10
 //
-//  The screens taken from 3105, made in Swift (M7CHost.swift) and shown by
-//  WQ Files' UIKit screens.
+//  Screens made in Swift (M7CHost.swift) and shown by WQ Files' UIKit code.
 //
 //  GPL-3.0-or-later.
 //
@@ -17,6 +16,8 @@ NS_ASSUME_NONNULL_BEGIN
 + (UIViewController *)patchController;
 // PosterBoard access check, wallpaper install and reset.
 + (UIViewController *)wallpaperController;
+// Import, apply and restore phone keypad themes.
++ (UIViewController *)dialerThemeController;
 // What M7C10 is made of, with credits.
 + (UIViewController *)aboutController;
 // A .3105 or .tendies file opened with M7C10: the screen to show and, when a

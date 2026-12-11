@@ -2,9 +2,9 @@
 //  M7CAccess.h
 //  M7C10
 //
-//  The single gate between the code taken from 3105 (Patch, Wallpaper) and
-//  other apps' data: every container it touches is found through WQ Files'
-//  LaunchServices database and opened with WQ Files' worse_query grant.
+//  The single gate used by Patch, Wallpaper and M7C10's Dialer Theme feature
+//  for paths outside this app. Patch containers come from LaunchServices;
+//  other features validate their fixed target paths before granting access.
 //  There is no second way in (no bad_query, no kernel exploit).
 //
 //  Foundation types only: this header is the Swift bridging header of the

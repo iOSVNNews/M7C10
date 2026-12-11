@@ -4360,6 +4360,7 @@ static NSString *const kSystemGroupRoot = @"/private/var/containers/Shared/Syste
         if (!names) {
             NSArray *known = @[
                 @"systemgroup.com.apple.configurationprofiles", @"systemgroup.com.apple.mobilegestaltcache",
+                @"systemgroup.com.apple.installcoordinationd",
                 @"systemgroup.com.apple.osanalytics", @"systemgroup.com.apple.lsd.iconscache",
                 @"systemgroup.com.apple.lsd.identifiers", @"systemgroup.com.apple.ManagedSettings",
                 @"systemgroup.com.apple.sharedpclogging", @"systemgroup.com.apple.media.shared.books",
@@ -4400,7 +4401,10 @@ static NSString *const kSystemGroupRoot = @"/private/var/containers/Shared/Syste
     UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"g"]
         ?: [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:@"g"];
     UIListContentConfiguration *c = cell.defaultContentConfiguration;
-    c.text = [_names[(NSUInteger)indexPath.row] stringByReplacingOccurrencesOfString:@"systemgroup." withString:@""];
+    NSString *name = _names[(NSUInteger)indexPath.row];
+    c.text = [name stringByReplacingOccurrencesOfString:@"systemgroup." withString:@""];
+    if ([name isEqualToString:@"systemgroup.com.apple.installcoordinationd"])
+        c.secondaryText = m7c_localized(@"filza.installcoordination_readonly");
     c.image = [UIImage systemImageNamed:@"folder.fill"];
     cell.contentConfiguration = c;
     cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
@@ -4411,8 +4415,10 @@ static NSString *const kSystemGroupRoot = @"/private/var/containers/Shared/Syste
 {
     [tableView deselectRowAtIndexPath:indexPath animated:YES];
     NSString *name = _names[(NSUInteger)indexPath.row];
-    [self.navigationController pushViewController:[[WQDirViewController alloc]
-        initWithPath:[kSystemGroupRoot stringByAppendingPathComponent:name] title:nil] animated:YES];
+    WQDirViewController *directory = [[WQDirViewController alloc]
+        initWithPath:[kSystemGroupRoot stringByAppendingPathComponent:name] title:nil];
+    directory.readOnly = [name isEqualToString:@"systemgroup.com.apple.installcoordinationd"];
+    [self.navigationController pushViewController:directory animated:YES];
 }
 
 - (void)tryName
@@ -4433,7 +4439,9 @@ static NSString *const kSystemGroupRoot = @"/private/var/containers/Shared/Syste
             wq_alert(self, @"Not found", path);
             return;
         }
-        [self.navigationController pushViewController:[[WQDirViewController alloc] initWithPath:path title:nil] animated:YES];
+        WQDirViewController *directory = [[WQDirViewController alloc] initWithPath:path title:nil];
+        directory.readOnly = [name isEqualToString:@"systemgroup.com.apple.installcoordinationd"];
+        [self.navigationController pushViewController:directory animated:YES];
     })];
     [self presentViewController:alert animated:YES completion:nil];
 }
@@ -6046,7 +6054,7 @@ static BOOL wq_design_switch_allowed(UIViewController *host, UISwitch *toggle);
 
 #pragma mark - M7C10
 
-// M7C10: shows a screen taken from 3105 (Patches, Wallpapers, About) over
+// M7C10: shows its Patch, Wallpaper, Dialer Theme and About screens over
 // `from`. Open Patch Files and Log in those screens close it and continue in
 // WQ Files' own navigation.
 static UINavigationController *m7c_navigation(UIViewController *vc)
@@ -6363,6 +6371,7 @@ static NSString *m7c_tool_title(NSString *key)
         @[@"Backups", @"clock.arrow.circlepath", @"amber", @"App Backups"],
         @[@"m7c.tool.patches", @"bandage.fill", @"pink", @"m7c.tool.patches_meta"],
         @[@"m7c.tool.wallpapers", @"photo.on.rectangle.angled", @"indigo", @"m7c.tool.wallpapers_meta"],
+        @[@"m7c.tool.dialer", @"circle.grid.3x3.fill", @"amber", @"m7c.tool.dialer_meta"],
     ];
     for (NSUInteger i = 0; i < tools.count; i++) {
         NSArray *t = tools[i];
@@ -6458,6 +6467,7 @@ static NSString *m7c_tool_title(NSString *key)
         @[@"App Data", @"/private/var/mobile/Containers/Data/Application", @"square.grid.2x2"],
         @[@"App Groups", @"/private/var/mobile/Containers/Shared/AppGroup", @"square.stack.3d.up"],
         @[@"Extension Data", @"/private/var/mobile/Containers/Data/PluginKitPlugin", @"puzzlepiece.extension"],
+        @[@"VPN Data", @"/private/var/mobile/Containers/Data/VPNPlugin", @"network"],
         @[@"Internal Daemons", @"/private/var/mobile/Containers/Data/InternalDaemon", @"gearshape.2"],
     ] mutableCopy];
     if (wq_app_bundles_reachable())
@@ -6700,6 +6710,7 @@ static NSString *m7c_tool_title(NSString *key)
         case 3: [self openTab:3]; break;
         case 4: m7c_present(self, [M7CHost patchController]); break;
         case 5: m7c_present(self, [M7CHost wallpaperController]); break;
+        case 6: m7c_present(self, [M7CHost dialerThemeController]); break;
         default: break;
     }
 }
@@ -7364,6 +7375,7 @@ static NSString *const kWQTroubleshootingFooter =
             @[@"App Data", @"/private/var/mobile/Containers/Data/Application", @"square.grid.2x2"],
             @[@"App Groups", @"/private/var/mobile/Containers/Shared/AppGroup", @"square.stack.3d.up"],
             @[@"Extension Data", @"/private/var/mobile/Containers/Data/PluginKitPlugin", @"puzzlepiece.extension"],
+            @[@"VPN Data", @"/private/var/mobile/Containers/Data/VPNPlugin", @"network"],
             @[@"Internal Daemons", @"/private/var/mobile/Containers/Data/InternalDaemon", @"gearshape.2"],
         ];
         // Bundle containers open on some iOS versions only (found by the
@@ -7580,7 +7592,7 @@ static NSString *const kWQTroubleshootingFooter =
     // System Groups is the extra last row, on iOS 27 only.
     if (section == 3) return 1;
     if (section == 2) return 12;   // row 7: Sharing Password, row 8: Show Folder Sizes, row 9: App Store Icons, rows 10 and 11: Shortcuts read and change
-    return section == 0 ? (NSInteger)_locations.count + (wq_system_areas_reachable() ? 1 : 0) : 14;   // row 10: Release Notes; rows 11-13: M7C10
+    return section == 0 ? (NSInteger)_locations.count + (wq_system_areas_reachable() ? 1 : 0) : 15;   // row 10: Release Notes; rows 11-14: M7C10
 }
 
 - (NSString *)tableView:(UITableView *)tableView titleForHeaderInSection:(NSInteger)section
@@ -7705,6 +7717,7 @@ static NSString *const kWQTroubleshootingFooter =
                            @[@"Recent", @"clock"], @[@"Inspectors", @"curlybraces"],
                            @[@"Release Notes", @"list.bullet.rectangle"],
                            @[@"m7c.tool.patches", @"bandage"], @[@"m7c.tool.wallpapers", @"photo.on.rectangle.angled"],
+                           @[@"m7c.tool.dialer", @"circle.grid.3x3.fill"],
                            @[@"m7c.about.title", @"info.circle"]];
         c.text = m7c_tool_title(tools[(NSUInteger)indexPath.row][0]);
         c.image = [UIImage systemImageNamed:tools[(NSUInteger)indexPath.row][1]];
@@ -7770,6 +7783,9 @@ static NSString *const kWQTroubleshootingFooter =
         m7c_present(self, [M7CHost wallpaperController]);
         return;
     } else if (indexPath.row == 13) {
+        m7c_present(self, [M7CHost dialerThemeController]);
+        return;
+    } else if (indexPath.row == 14) {
         m7c_present(self, [M7CHost aboutController]);
         return;
     } else {

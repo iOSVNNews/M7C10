@@ -16,6 +16,27 @@ struct SecureZIPExtraction: Equatable {
     let expandedBytes: Int64
 }
 
+struct SecureZIPArchiveLimits {
+    let maximumArchiveBytes: Int64
+    let maximumExpandedBytes: Int64
+    let maximumEntryBytes: Int64
+    let maximumEntryCount: Int
+
+    static let wallpaper = SecureZIPArchiveLimits(
+        maximumArchiveBytes: WallpaperLabLimits.maximumArchiveBytes,
+        maximumExpandedBytes: WallpaperLabLimits.maximumExpandedBytes,
+        maximumEntryBytes: WallpaperLabLimits.maximumEntryBytes,
+        maximumEntryCount: WallpaperLabLimits.maximumEntryCount
+    )
+
+    static let dialerTheme = SecureZIPArchiveLimits(
+        maximumArchiveBytes: 64 * 1_024 * 1_024,
+        maximumExpandedBytes: 96 * 1_024 * 1_024,
+        maximumEntryBytes: 16 * 1_024 * 1_024,
+        maximumEntryCount: 2_048
+    )
+}
+
 enum SecureZIPArchive {
     private static let localHeaderSignature: UInt32 = 0x0403_4b50
     private static let centralHeaderSignature: UInt32 = 0x0201_4b50
@@ -24,6 +45,7 @@ enum SecureZIPArchive {
     static func extract(
         archiveURL: URL,
         destinationURL: URL,
+        limits: SecureZIPArchiveLimits = .wallpaper,
         fileManager: FileManager = .default
     ) throws -> SecureZIPExtraction {
         guard archiveURL.isFileURL,
@@ -39,7 +61,7 @@ enum SecureZIPArchive {
         }
         let archiveSize = Int64(archiveValues.fileSize ?? 0)
         guard archiveSize >= 22,
-              archiveSize <= WallpaperLabLimits.maximumArchiveBytes else {
+              archiveSize <= limits.maximumArchiveBytes else {
             throw WallpaperLabError.packageTooLarge
         }
         guard !fileManager.fileExists(atPath: destinationURL.path) else {
@@ -48,10 +70,14 @@ enum SecureZIPArchive {
 
         let handle = try FileHandle(forReadingFrom: archiveURL)
         defer { try? handle.close() }
-        let entries = try readEntries(handle: handle, archiveSize: UInt64(archiveSize))
+        let entries = try readEntries(
+            handle: handle,
+            archiveSize: UInt64(archiveSize),
+            limits: limits
+        )
         let expandedBytes = entries.reduce(UInt64(0)) { $0 + $1.uncompressedSize }
-        guard entries.count <= WallpaperLabLimits.maximumEntryCount,
-              expandedBytes <= UInt64(WallpaperLabLimits.maximumExpandedBytes) else {
+        guard entries.count <= limits.maximumEntryCount,
+              expandedBytes <= UInt64(limits.maximumExpandedBytes) else {
             throw WallpaperLabError.packageTooLarge
         }
 
@@ -108,7 +134,8 @@ enum SecureZIPArchive {
 
     private static func readEntries(
         handle: FileHandle,
-        archiveSize: UInt64
+        archiveSize: UInt64,
+        limits: SecureZIPArchiveLimits
     ) throws -> [Entry] {
         let tailSize = min(archiveSize, 65_557)
         let tailOffset = archiveSize - tailSize
@@ -134,7 +161,7 @@ enum SecureZIPArchive {
               entryCount != 0xffff,
               centralSize != 0xffff_ffff,
               centralOffset != 0xffff_ffff,
-              Int(entryCount) <= WallpaperLabLimits.maximumEntryCount,
+              Int(entryCount) <= limits.maximumEntryCount,
               relativeEndOffset + 22 + Int(commentLength) == tail.count,
               UInt64(centralOffset) + UInt64(centralSize) == endOffset else {
             throw WallpaperLabError.unsafeArchive
@@ -172,7 +199,7 @@ enum SecureZIPArchive {
                   compressedSize != 0xffff_ffff,
                   uncompressedSize != 0xffff_ffff,
                   localOffset != 0xffff_ffff,
-                  UInt64(uncompressedSize) <= UInt64(WallpaperLabLimits.maximumEntryBytes) else {
+                  UInt64(uncompressedSize) <= UInt64(limits.maximumEntryBytes) else {
                 throw WallpaperLabError.unsafeArchive
             }
 

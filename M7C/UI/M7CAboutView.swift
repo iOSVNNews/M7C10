@@ -3,9 +3,28 @@
 
 import SwiftUI
 
+private struct M7CCredit: Identifiable {
+    let name: String
+    let detailKey: String
+    let url: String
+    var id: String { name }
+}
+
 struct M7CAboutView: View {
     @Environment(\.appLanguage) private var language
+    @Environment(\.openURL) private var openURL
     let onClose: () -> Void
+
+    private let credits: [M7CCredit] = [
+        M7CCredit(name: "WQ Files — kolbicz", detailKey: "m7c.credit.wqfiles", url: "https://github.com/kolbicz/WQFiles"),
+        M7CCredit(name: "3105 — YangJiii", detailKey: "m7c.credit.3105", url: "https://github.com/YangJiiii/3105"),
+        M7CCredit(name: "EnsWilde — nguyenls3005-cell", detailKey: "m7c.credit.passthm", url: "https://github.com/nguyenls3005-cell/EnsWilde"),
+        M7CCredit(name: "FilzaSlop — 0xjohnnydev", detailKey: "m7c.credit.filza_paths", url: "https://github.com/0xjohnnydev/FilzaSlop"),
+        M7CCredit(name: "FilzaJailedDS — 34306", detailKey: "m7c.credit.filza_jailbreak", url: "https://github.com/34306/FilzaJailedDS"),
+        M7CCredit(name: "worse_query — Taj C (forcequit)", detailKey: "m7c.credit.worse_query", url: "https://github.com/forcequitOS/worse_query"),
+        M7CCredit(name: "KAMUI — murk-sus", detailKey: "m7c.credit.kamui", url: "https://github.com/murk-sus"),
+        M7CCredit(name: "Pocket Poster / Nugget — leminlimez", detailKey: "m7c.credit.tendies", url: "https://github.com/leminlimez/Pocket-Poster"),
+    ]
 
     private var version: String {
         let info = Bundle.main.infoDictionary
@@ -37,6 +56,22 @@ struct M7CAboutView: View {
                     Text(language.text("m7c.about.license"))
                         .font(.m7c(.footnote))
                         .foregroundStyle(AppTheme.textMuted)
+                }
+                Section(language.text("m7c.about.credits")) {
+                    ForEach(credits) { credit in
+                        Button {
+                            if let url = URL(string: credit.url) { openURL(url) }
+                        } label: {
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(credit.name)
+                                    .font(.m7c(.subheadline).weight(.semibold))
+                                    .foregroundStyle(.primary)
+                                Text(language.text(credit.detailKey))
+                                    .font(.m7c(.footnote))
+                                    .foregroundStyle(AppTheme.textMuted)
+                            }
+                        }
+                    }
                 }
             }
             .listStyle(.insetGrouped)
