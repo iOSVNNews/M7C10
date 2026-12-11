@@ -5,7 +5,6 @@
 
 #import "WQHealth.h"
 #import "WQAccess.h"
-#import "WQMCMBridge.h"
 #import "WQAppsSupport.h"
 #import "WQLaunchServices.h"
 #import "WQLocalization.h"
@@ -91,7 +90,7 @@ NSArray<WQHealthCheck *> *wq_health_run(void (^stage)(NSString *))
     // 1. App Group (or MobileHouseArrest signing identity).
     if (stage) stage(WQLocalized(@"Checking the App Group…"));
     NSString *group = wq_app_group();
-    BOOL hasMHA = wq_mcm_is_mobile_house_arrest();
+    BOOL hasMHA = wq_has_mobile_house_arrest();
     if (hasMHA && !group) {
         [checks addObject:wq_check(@"App Group", WQHealthOK, @"MobileHouseArrest (ContainerManager)")];
     } else {
@@ -107,7 +106,7 @@ NSArray<WQHealthCheck *> *wq_health_run(void (^stage)(NSString *))
         ? wq_enumerate(@"/private/var/mobile/Containers/Data/Application", 0, nil, nil)
         : nil;
     if (!containers.count && hasMHA) {
-        containers = wq_mcm_enumerate_containers(@"/private/var/mobile/Containers/Data/Application");
+        containers = wq_mcm_fallback_enumerate(@"/private/var/mobile/Containers/Data/Application");
     }
     NSArray<NSString *> *sample = wq_health_sample(containers ?: @[], home, 8);
     WQHealthCheck *folders;

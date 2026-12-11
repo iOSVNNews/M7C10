@@ -304,6 +304,12 @@ void wq_set_container_list_provider(NSArray<NSString *> *_Nullable (*_Nullable p
 void wq_set_container_label_resolver(NSString *_Nullable (*_Nullable resolver)(NSString *path));
 // App Group folder -> group id, consulted after the metadata plist.
 void wq_set_group_label_resolver(NSString *_Nullable (*_Nullable resolver)(NSString *path));
+// Optional MobileHouseArrest ContainerManager dual-backend hooks.
+void wq_set_mcm_hooks(BOOL (*_Nullable isMHA)(void),
+                      BOOL (*_Nullable grantPath)(NSString *path),
+                      NSArray<NSString *> *_Nullable (*_Nullable enumerateContainers)(NSString *basePath));
+BOOL wq_has_mobile_house_arrest(void);
+NSArray<NSString *> *_Nullable wq_mcm_fallback_enumerate(NSString *basePath);
 
 // Backups of overwritten or deleted files, mirrored by original path.
 NSString *wq_backup_root(void);

@@ -13,7 +13,6 @@
 //
 
 #import "WQAccess.h"
-#import "WQMCMBridge.h"
 #import "WQScanJournal.h"
 #import "WQCore.h"
 #import "WQAccessSafety.h"
@@ -372,12 +371,41 @@ static int64_t wq_query_token_ex(NSString *group, BOOL altFlags, BOOL consumeIt,
     }
 }
 
+static BOOL (*gMCMIsMHA)(void);
+static BOOL (*gMCMGrantPath)(NSString *);
+static NSArray<NSString *> *(*gMCMEnumerateContainers)(NSString *);
+
+void wq_set_mcm_hooks(BOOL (*isMHA)(void),
+                      BOOL (*grantPath)(NSString *),
+                      NSArray<NSString *> *(*enumerateContainers)(NSString *))
+{
+    gMCMIsMHA = isMHA;
+    gMCMGrantPath = grantPath;
+    gMCMEnumerateContainers = enumerateContainers;
+}
+
+BOOL wq_has_mobile_house_arrest(void)
+{
+    return gMCMIsMHA ? gMCMIsMHA() : NO;
+}
+
+NSArray<NSString *> *wq_mcm_fallback_enumerate(NSString *basePath)
+{
+    return (wq_has_mobile_house_arrest() && gMCMEnumerateContainers)
+        ? gMCMEnumerateContainers(basePath) : nil;
+}
+
+static BOOL wq_mcm_try_grant(NSString *path)
+{
+    return (wq_has_mobile_house_arrest() && gMCMGrantPath) ? gMCMGrantPath(path) : NO;
+}
+
 BOOL wq_system_areas_reachable(void)
 {
     // worse_query reaches System Data, the system groups and the App Groups
     // parent only on iOS 27; MobileHouseArrest reaches them on iOS 18/26/27.
     return NSProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 27
-        || wq_mcm_is_mobile_house_arrest();
+        || wq_has_mobile_house_arrest();
 }
 
 // What Library looks like when the Caches swap can't be undone, for the Log:
@@ -581,7 +609,7 @@ static BOOL wq_grant_unchecked(NSString *path)
     }
     struct stat st;
     if (lstat(key.fileSystemRepresentation, &st) != 0) {
-        if ((errno == EPERM || errno == EACCES || errno == ENOENT) && wq_mcm_grant_path(key)) {
+        if ((errno == EPERM || errno == EACCES || errno == ENOENT) && wq_mcm_try_grant(key)) {
             gGrants[key] = @(-1000);
             [gGrantOrder addObject:key];
             [gGrantLock unlock];
@@ -644,7 +672,7 @@ static BOOL wq_grant_unchecked(NSString *path)
     if (handle >= 0) {  // failures are retried next time
         gGrants[key] = @(handle);
         [gGrantOrder addObject:key];
-    } else if (wq_mcm_grant_path(key)) {
+    } else if (wq_mcm_try_grant(key)) {
         gGrants[key] = @(-1000);
         [gGrantOrder addObject:key];
         [gGrantLock unlock];
@@ -3581,11 +3609,11 @@ NSArray<NSString *> *wq_enumerate(NSString *dir, int64_t maxInode, WQScanCancell
 {
     if (cancellation.isCancelled) return nil;
     NSString *base = wq_norm(dir);  // /private/var/... form
-    if (maxInode <= 0 && wq_mcm_is_mobile_house_arrest()) {
+    if (maxInode <= 0 && wq_has_mobile_house_arrest()) {
         BOOL noWQ = !wq_app_group() || NSProcessInfo.processInfo.operatingSystemVersion.majorVersion < 26;
         if (noWQ || [base isEqualToString:@"/private/var/mobile/Containers/Data/InternalDaemon"]
                  || [base isEqualToString:@"/private/var/containers/Data/System"]) {
-            NSArray<NSString *> *mcm = wq_mcm_enumerate_containers(base);
+            NSArray<NSString *> *mcm = wq_mcm_fallback_enumerate(base);
             if (mcm.count) {
                 if (progress) progress(1, 1, mcm.count);
                 return mcm;
@@ -3671,16 +3699,16 @@ NSArray<NSString *> *wq_enumerate(NSString *dir, int64_t maxInode, WQScanCancell
     if (stop && stop.isCancelled) wq_scan_checkpoint_remove(@[base]);
     if (stop) { wq_full_scan_end(stop); [either cancel]; }
     if (!lists) {
-        if (wq_mcm_is_mobile_house_arrest()) {
-            NSArray<NSString *> *mcm = wq_mcm_enumerate_containers(base);
+        if (wq_has_mobile_house_arrest()) {
+            NSArray<NSString *> *mcm = wq_mcm_fallback_enumerate(base);
             if (mcm.count) return mcm;
         }
         return nil;
     }
     if (dynamicBound) wq_check_scan_completion(fsid, probeInode, dir);
     NSArray<NSString *> *sorted = wq_sorted_paths(lists.firstObject);
-    if (!sorted.count && wq_mcm_is_mobile_house_arrest()) {
-        NSArray<NSString *> *mcm = wq_mcm_enumerate_containers(base);
+    if (!sorted.count && wq_has_mobile_house_arrest()) {
+        NSArray<NSString *> *mcm = wq_mcm_fallback_enumerate(base);
         if (mcm.count) return mcm;
     }
     return sorted;

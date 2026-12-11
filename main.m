@@ -8440,6 +8440,7 @@ int main(int argc, char *argv[])
         wq_set_container_label_resolver(wq_bundle_id_for_container);
         wq_set_group_label_resolver(wq_group_id_for_container);
         wq_set_container_list_provider(wq_ls_container_paths);
+        wq_set_mcm_hooks(wq_mcm_is_mobile_house_arrest, wq_mcm_grant_path, wq_mcm_enumerate_containers);
         m7c_set_app_container_fallback(^NSString *(NSString *bundleID) {
             return wq_mcm_app_data_container(bundleID);
         });
