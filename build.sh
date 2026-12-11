@@ -107,10 +107,25 @@ xcrun --sdk iphoneos swiftc -target "$SWIFT_TARGET" -sdk "$SDK" -module-name WQF
     -Xfrontend -const-gather-protocols-file -Xfrontend "$OUT/appintents-protocols.json" \
     -c WQShortcuts.swift -o "$SWIFT_OBJECT"
 [[ -f "$SWIFT_OBJECT" && -f "$OUT/WQShortcutsIntents.swiftconstvalues" ]] || fail "swiftc wrote no Shortcuts object or constant values"
+# M7C10: the Patch and Wallpaper code taken from 3105 is a second Swift
+# module. Its bridging header is M7CAccess.h only, so it reaches other apps'
+# data solely through WQ Files' worse_query grant.
+M7C_OBJECT="$OUT/M7C3105.o"
+xcrun --sdk iphoneos swiftc -target "$SWIFT_TARGET" -sdk "$SDK" -module-name M7C3105 -parse-as-library -O -wmo \
+    -swift-version 5 -module-cache-path "$OUT/ModuleCache" -import-objc-header M7C/M7C-Bridging.h \
+    -emit-const-values-path "$OUT/M7C3105.swiftconstvalues" \
+    -c M7C/Engine/*.swift M7C/UI/*.swift M7C/Host/*.swift -o "$M7C_OBJECT"
+[[ -f "$M7C_OBJECT" ]] || fail "swiftc wrote no M7C3105 object"
+# 3105's ZIP entry extractor (C, zlib), built on its own: it is not held to
+# WQ Files' -Werror.
+xcrun --sdk iphoneos clang -arch arm64 -miphoneos-version-min="$MINIMUM_IOS_VERSION" -isysroot "$SDK" -O2 \
+    -c M7C/Engine/wallpaper_zip.c -o "$OUT/wallpaper_zip.o"
 xcrun --sdk iphoneos clang -fobjc-arc -fmodules -fmodules-cache-path="$OUT/ModuleCache" -arch arm64 \
     -miphoneos-version-min="$MINIMUM_IOS_VERSION" \
     -isysroot "$SDK" -Wall -Wextra -Werror -O2 ${WQ_EXTRA_CFLAGS:-} \
     -framework UIKit -framework Foundation -framework Security -framework UniformTypeIdentifiers -framework JavaScriptCore \
+    -framework SwiftUI -framework Combine -framework CryptoKit -I. \
+    M7C/Host/M7CAccess.m "$M7C_OBJECT" "$OUT/wallpaper_zip.o" \
     WQCore.m WQAccess.m WQScanTask.m WQLocalization.m WQLaunchServices.m WQUI.m WQSharing.m WQApps.m WQCache.m WQPlistEditor.m WQHexViewer.m WQSQLiteViewer.m WQSQLiteSave.m WQHealth.m WQTrash.m WQArchive.m WQSyntax.m WQMediaStream.m WQWebServer.m WQTheme.m WQInspector.m WQShortcuts.m WQCrash.m main.m "$SWIFT_OBJECT" \
     -L "$SDK/usr/lib/swift" -Xlinker -rpath -Xlinker /usr/lib/swift -lsqlite3 -lz -o "$APP/WQFiles"
 cp Info.plist "$APP/Info.plist"

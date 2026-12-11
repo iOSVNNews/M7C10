@@ -106,6 +106,34 @@ compile_run WQTrashTests WQLocalization.m WQCore.m tests/WQTrashTests.m -lsqlite
 compile_run WQInspectorTests -DWQ_INSPECTOR_TESTING WQLocalization.m WQArchive.m WQInspector.m tests/WQInspectorTests.m -framework JavaScriptCore -lz
 compile_run WQCrashTests WQCrash.m tests/WQCrashTests.m
 compile_run WQLaunchServicesTests -DWQ_LS_TESTING WQLaunchServices.m WQLocalization.m tests/WQLaunchServicesTests.m
+# M7C10: the access gate between the 3105 code and other apps' data.
+compile_run M7CAccessTests M7C/Host/M7CAccess.m tests/M7CAccessTests.m
+
+# M7C10: the Patch and Wallpaper code taken from 3105 (Swift), on the Mac,
+# with M7CAccess replaced by fixtures.
+printf '\n== M7CEngineTests ==\n'
+M7C_TEST_OUT="$OUT/m7c-engine"
+mkdir -p "$M7C_TEST_OUT"
+{
+    xcrun --sdk macosx clang -fobjc-arc -isysroot "$MAC_SDK" -mmacosx-version-min=14.0 -Wall -Wextra -Werror -I. \
+        -c tests/M7CEngineTests/M7CStubs.m -o "$M7C_TEST_OUT/stubs.o" &&
+    xcrun --sdk macosx clang -isysroot "$MAC_SDK" -mmacosx-version-min=14.0 -O2 -c M7C/Engine/wallpaper_zip.c -o "$M7C_TEST_OUT/wallpaper_zip.o" &&
+    xcrun --sdk macosx swiftc -sdk "$MAC_SDK" -target "$(uname -m)-apple-macos14.0" -swift-version 5 -module-name M7CEngineTests \
+        -module-cache-path "$M7C_TEST_OUT/modules" -import-objc-header M7C/M7C-Bridging.h \
+        M7C/Engine/*.swift M7C/UI/Localization.swift M7C/Host/M7CSupport.swift M7C/Host/ContainerStore.swift \
+        tests/M7CEngineTests/main.swift "$M7C_TEST_OUT/stubs.o" "$M7C_TEST_OUT/wallpaper_zip.o" -lz \
+        -o "$M7C_TEST_OUT/M7CEngineTests"
+} > "$M7C_TEST_OUT/build.log" 2>&1 || {
+    cat "$M7C_TEST_OUT/build.log" >&2
+    exit 1
+}
+m7c_status=0
+run_bounded "$TEST_TIMEOUT" "$M7C_TEST_OUT/M7CEngineTests" > "$M7C_TEST_OUT/run.log" 2>&1 || m7c_status=$?
+if [[ $m7c_status -ne 0 ]]; then
+    cat "$M7C_TEST_OUT/run.log" >&2
+    exit 1
+fi
+tail -1 "$M7C_TEST_OUT/run.log"
 
 printf '\n== WQLocalizationTests (runtime, all languages) ==\n'
 localization_status=0
@@ -138,14 +166,28 @@ if [[ "${WQ_SKIP_IOS_CHECK:-0}" != 1 ]]; then
     printf '\n== Strict iOS arm64 syntax/link checks ==\n'
     IOS_SDK=$(xcrun --sdk iphoneos --show-sdk-path)
     MIN_OS=$(/usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' Info.plist)
-    SOURCES=(WQCore.m WQAccess.m WQScanTask.m WQLocalization.m WQLaunchServices.m WQUI.m WQSharing.m WQApps.m WQCache.m WQPlistEditor.m WQHexViewer.m WQSQLiteViewer.m WQSQLiteSave.m WQHealth.m WQTrash.m WQArchive.m WQSyntax.m WQMediaStream.m WQWebServer.m WQTheme.m WQInspector.m WQShortcuts.m WQCrash.m main.m)
-    FLAGS=(-fobjc-arc -fmodules "-fmodules-cache-path=$OUT/modules-ios" -arch arm64 "-miphoneos-version-min=$MIN_OS" -isysroot "$IOS_SDK" -Wall -Wextra -Werror -O2)
+    SOURCES=(WQCore.m WQAccess.m WQScanTask.m WQLocalization.m WQLaunchServices.m WQUI.m WQSharing.m WQApps.m WQCache.m WQPlistEditor.m WQHexViewer.m WQSQLiteViewer.m WQSQLiteSave.m WQHealth.m WQTrash.m WQArchive.m WQSyntax.m WQMediaStream.m WQWebServer.m WQTheme.m WQInspector.m WQShortcuts.m WQCrash.m M7C/Host/M7CAccess.m main.m)
+    FLAGS=(-fobjc-arc -fmodules "-fmodules-cache-path=$OUT/modules-ios" -arch arm64 "-miphoneos-version-min=$MIN_OS" -isysroot "$IOS_SDK" -Wall -Wextra -Werror -O2 -I.)
+    # M7C10: main.m shows the screens of the M7C3105 Swift module, so every
+    # link below includes it (and 3105's ZIP extractor).
+    xcrun --sdk iphoneos swiftc -target "arm64-apple-ios$MIN_OS" -sdk "$IOS_SDK" -module-name M7C3105 -parse-as-library -O -wmo \
+        -swift-version 5 -module-cache-path "$OUT/modules-swift-m7c" -import-objc-header M7C/M7C-Bridging.h \
+        -c M7C/Engine/*.swift M7C/UI/*.swift M7C/Host/*.swift -o "$OUT/M7C3105.o" > "$OUT/ios-swift-m7c.log" 2>&1 || {
+        cat "$OUT/ios-swift-m7c.log" >&2
+        exit 1
+    }
+    xcrun --sdk iphoneos clang -arch arm64 "-miphoneos-version-min=$MIN_OS" -isysroot "$IOS_SDK" -O2 \
+        -c M7C/Engine/wallpaper_zip.c -o "$OUT/wallpaper_zip.o" > "$OUT/ios-zip.log" 2>&1 || {
+        cat "$OUT/ios-zip.log" >&2
+        exit 1
+    }
+    M7C_LINK=(-framework SwiftUI -framework Combine -framework CryptoKit -L "$IOS_SDK/usr/lib/swift" "$OUT/M7C3105.o" "$OUT/wallpaper_zip.o")
     xcrun --sdk iphoneos clang -fsyntax-only "${FLAGS[@]}" "${SOURCES[@]}" > "$OUT/ios-syntax.log" 2>&1 || {
         cat "$OUT/ios-syntax.log" >&2
         exit 1
     }
     xcrun --sdk iphoneos clang "${FLAGS[@]}" -framework UIKit -framework Foundation -framework Security -framework UniformTypeIdentifiers -framework JavaScriptCore -lsqlite3 -lz \
-        "${SOURCES[@]}" -o "$OUT/WQFiles-link-check" > "$OUT/ios-link.log" 2>&1 || {
+        "${SOURCES[@]}" "${M7C_LINK[@]}" -o "$OUT/WQFiles-link-check" > "$OUT/ios-link.log" 2>&1 || {
         cat "$OUT/ios-link.log" >&2
         exit 1
     }
@@ -158,7 +200,7 @@ if [[ "${WQ_SKIP_IOS_CHECK:-0}" != 1 ]]; then
         exit 1
     }
     xcrun --sdk iphoneos clang "${FLAGS[@]}" -framework UIKit -framework Foundation -framework Security -framework UniformTypeIdentifiers -framework JavaScriptCore -lsqlite3 -lz \
-        -L "$IOS_SDK/usr/lib/swift" "${SOURCES[@]}" "$OUT/WQShortcutsIntents.o" -o "$OUT/WQFiles-link-check-swift" > "$OUT/ios-link-swift.log" 2>&1 || {
+        -L "$IOS_SDK/usr/lib/swift" "${SOURCES[@]}" "$OUT/WQShortcutsIntents.o" "${M7C_LINK[@]}" -o "$OUT/WQFiles-link-check-swift" > "$OUT/ios-link-swift.log" 2>&1 || {
         cat "$OUT/ios-link-swift.log" >&2
         exit 1
     }

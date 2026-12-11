@@ -41,6 +41,8 @@
 #import "WQMediaStream.h"
 #import "WQInspector.h"
 #import "WQCrash.h"
+#import "M7C/Host/M7CAccess.h"
+#import "M7C/Host/M7CHost.h"
 #import <AVKit/AVKit.h>
 #import <AVFoundation/AVFoundation.h>
 #import <objc/runtime.h>
@@ -5305,7 +5307,7 @@ static void wq_open_release_notes(UINavigationController *nav)
         [nav pushViewController:[WQReleaseNotesViewController new] animated:YES];
         return;
     }
-    [UIApplication.sharedApplication openURL:[NSURL URLWithString:@"https://github.com/kolbicz/WQFiles/releases"] options:@{} completionHandler:nil];
+    [UIApplication.sharedApplication openURL:[NSURL URLWithString:@"https://github.com/iOSVNNews/m7c10/releases"] options:@{} completionHandler:nil];
 }
 
 #pragma mark - Recent
@@ -5951,7 +5953,7 @@ static void wq_check_for_update(void (^show)(NSString *version))
     NSURLSessionConfiguration *config = NSURLSessionConfiguration.ephemeralSessionConfiguration;
     config.timeoutIntervalForRequest = 15;
     config.HTTPCookieStorage = nil;
-    NSURL *url = [NSURL URLWithString:@"https://raw.githubusercontent.com/kolbicz/WQFiles/main/source.json"];
+    NSURL *url = [NSURL URLWithString:@"https://raw.githubusercontent.com/iOSVNNews/m7c10/main/source.json"];
     NSURLSession *session = [NSURLSession sessionWithConfiguration:config];
     [[session dataTaskWithURL:url completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
         NSInteger status = [response isKindOfClass:NSHTTPURLResponse.class] ? ((NSHTTPURLResponse *)response).statusCode : 0;
@@ -6035,6 +6037,38 @@ static BOOL wq_startup_checked;
 static BOOL gHealthFailed;
 static void wq_apply_design(void);
 static BOOL wq_design_switch_allowed(UIViewController *host, UISwitch *toggle);
+
+#pragma mark - M7C10
+
+// M7C10: shows a screen taken from 3105 (Patches, Wallpapers, About) over
+// `from`. Open Patch Files and Log in those screens close it and continue in
+// WQ Files' own navigation.
+static void m7c_present(UIViewController *from, UIViewController *screen)
+{
+    __weak UIViewController *weakFrom = from;
+    m7c_set_open_folder_handler(^(NSString *path) {
+        UIViewController *presenter = weakFrom;
+        if (!presenter) return;
+        [presenter dismissViewControllerAnimated:YES completion:^{
+            WQDirViewController *dir = [[WQDirViewController alloc] initWithPath:path title:WQVerbatim(path.lastPathComponent)];
+            [presenter.navigationController pushViewController:dir animated:YES];
+        }];
+    });
+    m7c_set_open_log_handler(^{
+        UIViewController *presenter = weakFrom;
+        if (!presenter) return;
+        [presenter dismissViewControllerAnimated:YES completion:^{
+            [presenter.navigationController pushViewController:[WQLogViewController new] animated:YES];
+        }];
+    });
+    [from presentViewController:screen animated:YES completion:nil];
+}
+
+// Tool titles: M7C10's own ("m7c." keys, M7C3105.strings) or WQ Files'.
+static NSString *m7c_tool_title(NSString *key)
+{
+    return [key hasPrefix:@"m7c."] ? WQVerbatim(m7c_localized(key)) : WQLocalizedNullable(key);
+}
 
 @interface WQPrismHomeViewController : UIViewController
 @end
@@ -6311,11 +6345,13 @@ static BOOL wq_design_switch_allowed(UIViewController *host, UISwitch *toggle);
         @[@"Cache Cleaner", @"sparkles", @"mint", @"Library/Caches"],
         @[@"Go to Path…", @"arrow.right.circle.fill", @"violet", @"Path"],
         @[@"Backups", @"clock.arrow.circlepath", @"amber", @"App Backups"],
+        @[@"m7c.tool.patches", @"bandage.fill", @"pink", @"m7c.tool.patches_meta"],
+        @[@"m7c.tool.wallpapers", @"photo.on.rectangle.angled", @"indigo", @"m7c.tool.wallpapers_meta"],
     ];
     for (NSUInteger i = 0; i < tools.count; i++) {
         NSArray *t = tools[i];
-        WQPrismCardView *card = [[WQPrismCardView alloc] initWithTitle:WQLocalizedNullable(t[0])
-                                                                  meta:WQLocalizedNullable(t[3])
+        WQPrismCardView *card = [[WQPrismCardView alloc] initWithTitle:m7c_tool_title(t[0])
+                                                                  meta:m7c_tool_title(t[3])
                                                                 symbol:t[1]
                                                                   tone:t[2]
                                                                compact:YES];
@@ -6680,6 +6716,8 @@ static BOOL wq_design_switch_allowed(UIViewController *host, UISwitch *toggle);
         case 1: [self openTab:2]; break;
         case 2: [self goToPath]; break;
         case 3: [self openTab:3]; break;
+        case 4: m7c_present(self, [M7CHost patchController]); break;
+        case 5: m7c_present(self, [M7CHost wallpaperController]); break;
         default: break;
     }
 }
@@ -6905,7 +6943,7 @@ static BOOL wq_design_switch_allowed(UIViewController *host, UISwitch *toggle);
     cfg.imagePadding = 8;
     cfg.cornerStyle = UIButtonConfigurationCornerStyleLarge;
     UIButton *button = [UIButton buttonWithConfiguration:cfg primaryAction:[UIAction actionWithHandler:^(UIAction *__unused a) {
-        [UIApplication.sharedApplication openURL:[NSURL URLWithString:@"https://github.com/kolbicz/WQFiles/releases/latest"] options:@{} completionHandler:nil];
+        [UIApplication.sharedApplication openURL:[NSURL URLWithString:@"https://github.com/iOSVNNews/m7c10/releases/latest"] options:@{} completionHandler:nil];
     }]];
     button.translatesAutoresizingMaskIntoConstraints = NO;
     [button.heightAnchor constraintEqualToConstant:46].active = YES;
@@ -7139,13 +7177,7 @@ static NSString *const kWQTroubleshootingFooter =
     } else if (indexPath.row == 4) {
         wq_open_release_notes(self.navigationController);
     } else {
-        NSString *version = [NSString stringWithFormat:@"%@\n\n%@", wq_app_version_line(), WQLocalizedNullable(@"Sandbox escape: worse_query by @forcequitOS")];
-        UIAlertController *alert = wq_alert_controller(@"WQ Files", version, UIAlertControllerStyleAlert);
-        [alert addAction:wq_alert_action(@"GitHub", UIAlertActionStyleDefault, ^(UIAlertAction *__unused a) {
-            [UIApplication.sharedApplication openURL:[NSURL URLWithString:@"https://github.com/kolbicz/WQFiles"] options:@{} completionHandler:nil];
-        })];
-        [alert addAction:wq_alert_action(@"OK", UIAlertActionStyleCancel, nil)];
-        [self presentViewController:alert animated:YES completion:nil];
+        m7c_present(self, [M7CHost aboutController]);   // M7C10: About with credits
     }
 }
 
@@ -7475,7 +7507,7 @@ static NSString *const kWQTroubleshootingFooter =
     config.imagePadding = 8;
     config.cornerStyle = UIButtonConfigurationCornerStyleLarge;
     UIButton *button = [UIButton buttonWithConfiguration:config primaryAction:[UIAction actionWithHandler:^(UIAction *__unused a) {
-        [UIApplication.sharedApplication openURL:[NSURL URLWithString:@"https://github.com/kolbicz/WQFiles/releases/latest"]
+        [UIApplication.sharedApplication openURL:[NSURL URLWithString:@"https://github.com/iOSVNNews/m7c10/releases/latest"]
                                          options:@{} completionHandler:nil];
     }]];
     CGFloat width = self.tableView.bounds.size.width ?: self.view.bounds.size.width;
@@ -7542,9 +7574,8 @@ static NSString *const kWQTroubleshootingFooter =
 {
     UIView *footer = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 320, 128)];
     UILabel *by = [UILabel new];
-    NSDictionary *info = NSBundle.mainBundle.infoDictionary;
-    by.text = WQLocalizedFormat(@"WQ Files %@ (%@) by kolbicz",
-               info[@"CFBundleShortVersionString"] ?: @"?", info[@"CFBundleVersion"] ?: @"?");
+    // M7C10: credits the WQ Files release M7C10 is built on, not M7C10's version.
+    by.text = WQLocalizedFormat(@"WQ Files %@ (%@) by kolbicz", @"0.9.51", @"125");
     by.font = [UIFont preferredFontForTextStyle:UIFontTextStyleFootnote];
     by.textColor = UIColor.secondaryLabelColor;
 
@@ -7593,7 +7624,7 @@ static NSString *const kWQTroubleshootingFooter =
     // System Groups is the extra last row, on iOS 27 only.
     if (section == 3) return 1;
     if (section == 2) return 12;   // row 7: Sharing Password, row 8: Show Folder Sizes, row 9: App Store Icons, rows 10 and 11: Shortcuts read and change
-    return section == 0 ? (NSInteger)_locations.count + (wq_system_areas_reachable() ? 1 : 0) : 11;   // row 10: Release Notes
+    return section == 0 ? (NSInteger)_locations.count + (wq_system_areas_reachable() ? 1 : 0) : 14;   // row 10: Release Notes; rows 11-13: M7C10
 }
 
 - (NSString *)tableView:(UITableView *)tableView titleForHeaderInSection:(NSInteger)section
@@ -7716,8 +7747,10 @@ static NSString *const kWQTroubleshootingFooter =
                            @[@"App Backups", @"clock.arrow.circlepath"], @[@"Backups", @"clock.arrow.circlepath"],
                            @[@"Recently Deleted", @"trash.circle"], @[@"Log", @"doc.plaintext"], @[@"Favorites", @"star"],
                            @[@"Recent", @"clock"], @[@"Inspectors", @"curlybraces"],
-                           @[@"Release Notes", @"list.bullet.rectangle"]];
-        c.text = WQLocalizedNullable(tools[(NSUInteger)indexPath.row][0]);
+                           @[@"Release Notes", @"list.bullet.rectangle"],
+                           @[@"m7c.tool.patches", @"bandage"], @[@"m7c.tool.wallpapers", @"photo.on.rectangle.angled"],
+                           @[@"m7c.about.title", @"info.circle"]];
+        c.text = m7c_tool_title(tools[(NSUInteger)indexPath.row][0]);
         c.image = [UIImage systemImageNamed:tools[(NSUInteger)indexPath.row][1]];
     }
     cell.contentConfiguration = c;
@@ -7773,6 +7806,15 @@ static NSString *const kWQTroubleshootingFooter =
         return;
     } else if (indexPath.row == 10) {
         wq_open_release_notes(self.navigationController);
+        return;
+    } else if (indexPath.row == 11) {
+        m7c_present(self, [M7CHost patchController]);
+        return;
+    } else if (indexPath.row == 12) {
+        m7c_present(self, [M7CHost wallpaperController]);
+        return;
+    } else if (indexPath.row == 13) {
+        m7c_present(self, [M7CHost aboutController]);
         return;
     } else {
         next = [WQLogViewController new];

@@ -1,0 +1,176 @@
+// M7C10 engine tests: the Patch and Wallpaper code taken from 3105, run on
+// the Mac against fixtures (M7CStubs.m) instead of a device.
+// GPL-3.0-or-later.
+
+import Foundation
+
+var failures = 0
+
+func check(_ ok: Bool, _ what: String, line: Int = #line) {
+    if ok {
+        print("ok   \(what)")
+    } else {
+        failures += 1
+        print("FAIL \(what) (line \(line))")
+    }
+}
+
+func thrown<T>(_ body: () throws -> T) -> Error? {
+    do {
+        _ = try body()
+        return nil
+    } catch {
+        return error
+    }
+}
+
+// MARK: .3105 packages
+
+let replacement = Data("save data v2".utf8)
+let rule = PatchRule(
+    bundleID: "com.example.game",
+    relativePath: "Documents/save.dat",
+    replacementFilename: "save.dat",
+    replacementData: replacement
+)
+let project = PatchProject(
+    name: "M7C10 test",
+    author: "iOSVN",
+    bundleIdentifiers: ["com.example.game"],
+    rules: [rule]
+)
+
+do {
+    let encoded = try PatchPackageCodec.encodeNew(
+        project: project,
+        password: "m7c10-test",
+        kdfIterations: PatchPackageLimits.minimumKDFIterations
+    )
+    let decoded = try PatchPackageCodec.decode(encoded.data, password: "m7c10-test")
+    check(decoded.project.name == "M7C10 test", "a package keeps its name")
+    check(decoded.project.rules.first?.relativePath == "Documents/save.dat", "a package keeps its target path")
+    check(decoded.project.rules.first?.replacementData == replacement, "a package keeps the replacement bytes")
+    check(thrown { try PatchPackageCodec.decode(encoded.data, password: "wrong") } != nil,
+          "a wrong password is refused")
+    check(thrown { try PatchPackageCodec.decode(encoded.data, password: nil) } != nil,
+          "a protected package needs its password")
+    let cut = Data(encoded.data.prefix(encoded.data.count / 2))
+    check(thrown { try PatchPackageCodec.decode(cut, password: "m7c10-test") } != nil,
+          "a cut-off package is refused, not crashed on")
+    check(thrown { try PatchPackageCodec.decode(Data("not a package".utf8), password: nil) } != nil,
+          "random bytes are refused")
+} catch {
+    check(false, "encoding a valid project threw \(error)")
+}
+
+// MARK: Paths a patch may write to
+
+check(thrown { try PatchPathValidator.canonicalRelativePath("../../etc/passwd") } != nil,
+      "a path that climbs out of the container is refused")
+check(thrown { try PatchPathValidator.canonicalRelativePath("/var/mobile/x") } != nil,
+      "an absolute path is refused")
+check((try? PatchPathValidator.canonicalRelativePath("Documents/save.dat")) == "Documents/save.dat",
+      "a plain relative path is kept")
+check(thrown { try PatchPathValidator.canonicalBundleIdentifier(UUID().uuidString) } != nil,
+      "a container UUID is not a bundle id")
+
+// MARK: The only way in: ContainerStore -> M7CAccess
+
+check(ContainerStore.resolveAppContainerPath(bundleID: "com.example.game")
+        == "/private/var/mobile/Containers/Data/Application/6F1C2D3E-4A5B-4C6D-8E7F-901A2B3C4D5E",
+      "an installed app's container is found and opened")
+check(ContainerStore.resolveAppContainerPath(bundleID: "com.example.denied") == nil,
+      "a container worse_query refuses is not handed out")
+check(ContainerStore.resolveAppContainerPath(bundleID: "com.not.installed") == nil,
+      "an app that isn't installed has no container")
+check(ContainerStore.resolveAppContainerPath(bundleID: "../evil") == nil,
+      "a malformed bundle id is refused before any lookup")
+
+// MARK: ZIP packages (.tendies are ZIPs)
+
+func crc32(_ data: Data) -> UInt32 {
+    var crc: UInt32 = 0xFFFF_FFFF
+    for byte in data {
+        crc ^= UInt32(byte)
+        for _ in 0..<8 {
+            crc = (crc & 1) != 0 ? (crc >> 1) ^ 0xEDB8_8320 : crc >> 1
+        }
+    }
+    return ~crc
+}
+
+func le16(_ value: UInt16) -> Data { withUnsafeBytes(of: value.littleEndian) { Data($0) } }
+func le32(_ value: UInt32) -> Data { withUnsafeBytes(of: value.littleEndian) { Data($0) } }
+
+func joined(_ parts: Data...) -> Data {
+    var out = Data()
+    for part in parts { out.append(part) }
+    return out
+}
+
+/// A ZIP of stored (uncompressed) entries.
+func storedZip(_ entries: [(String, Data)]) -> Data {
+    var archive = Data()
+    var central = Data()
+    for (name, body) in entries {
+        let nameData = Data(name.utf8)
+        let crc = crc32(body)
+        let size = UInt32(body.count)
+        let nameLength = UInt16(nameData.count)
+        let offset = UInt32(archive.count)
+        archive.append(joined(le32(0x0403_4B50), le16(20), le16(0), le16(0), le16(0), le16(0)))
+        archive.append(joined(le32(crc), le32(size), le32(size), le16(nameLength), le16(0)))
+        archive.append(nameData)
+        archive.append(body)
+        central.append(joined(le32(0x0201_4B50), le16(20), le16(20), le16(0), le16(0), le16(0), le16(0)))
+        central.append(joined(le32(crc), le32(size), le32(size), le16(nameLength), le16(0)))
+        central.append(joined(le16(0), le16(0), le16(0), le32(0), le32(offset)))
+        central.append(nameData)
+    }
+    let centralOffset = UInt32(archive.count)
+    let count = UInt16(entries.count)
+    archive.append(central)
+    archive.append(joined(le32(0x0605_4B50), le16(0), le16(0), le16(count), le16(count)))
+    archive.append(joined(le32(UInt32(central.count)), le32(centralOffset), le16(0)))
+    return archive
+}
+
+let scratch = URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true)
+    .appendingPathComponent("m7c-engine-\(UUID().uuidString)", isDirectory: true)
+try? FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)
+
+let goodZip = scratch.appendingPathComponent("good.zip")
+try? storedZip([("Wallpaper/descriptor.txt", Data("ok".utf8))]).write(to: goodZip)
+let goodOut = scratch.appendingPathComponent("good-out", isDirectory: true)
+do {
+    let result = try SecureZIPArchive.extract(archiveURL: goodZip, destinationURL: goodOut)
+    check(result.fileCount == 1, "a plain ZIP extracts")
+    let extracted = try? Data(contentsOf: goodOut.appendingPathComponent("Wallpaper/descriptor.txt"))
+    check(extracted == Data("ok".utf8), "its file arrives intact")
+} catch {
+    check(false, "a plain ZIP threw \(error)")
+}
+
+let evilZip = scratch.appendingPathComponent("evil.zip")
+try? storedZip([("../escaped.txt", Data("x".utf8))]).write(to: evilZip)
+let evilOut = scratch.appendingPathComponent("evil-out", isDirectory: true)
+check(thrown { try SecureZIPArchive.extract(archiveURL: evilZip, destinationURL: evilOut) } != nil,
+      "a ZIP entry that climbs out is refused")
+check(!FileManager.default.fileExists(atPath: scratch.appendingPathComponent("escaped.txt").path),
+      "nothing was written outside the destination")
+
+let absoluteZip = scratch.appendingPathComponent("absolute.zip")
+try? storedZip([("/tmp/m7c-absolute.txt", Data("x".utf8))]).write(to: absoluteZip)
+check(thrown {
+    try SecureZIPArchive.extract(archiveURL: absoluteZip, destinationURL: scratch.appendingPathComponent("abs-out"))
+} != nil, "an absolute ZIP entry is refused")
+
+let junk = scratch.appendingPathComponent("junk.tendies")
+try? Data("not a zip at all, just text that is long enough".utf8).write(to: junk)
+check(thrown {
+    try SecureZIPArchive.extract(archiveURL: junk, destinationURL: scratch.appendingPathComponent("junk-out"))
+} != nil, "a damaged package is refused, not crashed on")
+
+try? FileManager.default.removeItem(at: scratch)
+print("\(failures == 0 ? "PASSED" : "FAILED"): \(failures) failure(s)")
+exit(failures == 0 ? 0 : 1)
