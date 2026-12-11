@@ -31,18 +31,19 @@ jobs:
       - name: Test and build
         run: WQFILES_FINAL_IPA="$GITHUB_WORKSPACE/M7C10.ipa" ./build.sh
 
-      # The org's Actions artifact storage is full, so the IPA goes to a
-      # release instead: "build-latest" (prerelease) for every push to main,
-      # and a normal release for a v* tag.
-      - name: Publish build-latest
+      # The org's Actions artifact storage is full, so publish the IPA as a release.
+      # Publish a versioned latest release for every push to main, like TFTCoach.
+      - name: Publish versioned release
         if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release delete build-latest --yes --cleanup-tag || true
-          gh release create build-latest M7C10.ipa --prerelease --target "$GITHUB_SHA" \
-            --title "M7C10 build-latest (${GITHUB_SHA::7})" \
-            --notes "Built from ${GITHUB_SHA::7}. Sign with AltStore or SideStore (they keep the App Group)."
+          RUN_NUMBER="${{ github.run_number }}"
+          TAG="v1.0.$RUN_NUMBER"
+          SHORT="${GITHUB_SHA::7}"
+          MSG="$(git log -1 --pretty=%s)"
+          printf 'M7C10 build #%s (commit %s)\n\n%s\n\n- M7C10.ipa: sign with AltStore or SideStore (they keep the App Group).\n' "$RUN_NUMBER" "$SHORT" "$MSG" > release-notes.md
+          gh release create "$TAG" M7C10.ipa --target "$GITHUB_SHA" --title "M7C10 $TAG" --notes-file release-notes.md --latest
 
       - name: Publish release
         if: startsWith(github.ref, 'refs/tags/v')

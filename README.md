@@ -23,8 +23,8 @@ system groups; Wallpapers may work only on iOS 27.
 
 ## Install
 
-1. Download `M7C10.ipa` from [Releases](../../releases) (`build-latest` is
-   built from every push to `main`).
+1. Download `M7C10.ipa` from the latest [versioned release](../../releases).
+   Every push to `main` creates a latest release named `v1.0.<run number>`.
 2. Sign and install it with **AltStore** or **SideStore**. They give the app
    an App Group, which worse_query needs. Signers with wildcard profiles
    (most `.p12` certificate sellers) can't: the Log then says "No App Group".
