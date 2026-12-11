@@ -285,7 +285,7 @@ struct PatchProjectsView: View {
                     )
                 }
             }
-            .onChange(of: draftCoordinator.importRequest?.id) { _ in
+            .onChange(of: draftCoordinator.importRequest?.id) { _, _ in
                 consumeExternalImport()
             }
         }
@@ -565,7 +565,7 @@ struct PatchUnlockView: View {
                         .textContentType(.password)
                         .submitLabel(.done)
                         .onSubmit(unlock)
-                        .onChange(of: password) { _ in
+                        .onChange(of: password) { _, _ in
                             store.clearUnlockError()
                         }
                     if let errorKey = store.unlockErrorKey {

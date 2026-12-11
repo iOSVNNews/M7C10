@@ -19,6 +19,10 @@ NS_ASSUME_NONNULL_BEGIN
 + (UIViewController *)wallpaperController;
 // What M7C10 is made of, with credits.
 + (UIViewController *)aboutController;
+// A .3105 or .tendies file opened with M7C10: the screen to show and, when a
+// wallpaper package was refused, why (on the main thread).
++ (void)openIncomingFile:(NSURL *)url
+              completion:(void (^)(UIViewController *screen, NSString *_Nullable refusal))completion;
 @end
 
 NS_ASSUME_NONNULL_END

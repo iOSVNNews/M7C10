@@ -10,7 +10,7 @@
 	<array>
 		<dict>
 			<key>CFBundleTypeName</key>
-			<string>WQ Files Theme</string>
+			<string>M7C10 Theme</string>
 			<key>CFBundleTypeRole</key>
 			<string>Viewer</string>
 			<key>LSHandlerRank</key>
@@ -30,6 +30,30 @@
 			<key>LSItemContentTypes</key>
 			<array>
 				<string>public.zip-archive</string>
+			</array>
+		</dict>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>M7C10 Patch</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>LSHandlerRank</key>
+			<string>Owner</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>vn.iosvn.m7c10.patch</string>
+			</array>
+		</dict>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>Wallpaper Package</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>LSHandlerRank</key>
+			<string>Alternate</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>vn.iosvn.m7c10.tendies</string>
 			</array>
 		</dict>
 	</array>
@@ -164,7 +188,7 @@
 				<string>public.data</string>
 			</array>
 			<key>UTTypeDescription</key>
-			<string>WQ Files Theme</string>
+			<string>M7C10 Theme</string>
 			<key>UTTypeIdentifier</key>
 			<string>cz.kolbi.wqfiles.theme</string>
 			<key>UTTypeTagSpecification</key>
@@ -172,6 +196,23 @@
 				<key>public.filename-extension</key>
 				<array>
 					<string>wqtheme</string>
+				</array>
+			</dict>
+		</dict>
+		<dict>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.data</string>
+			</array>
+			<key>UTTypeDescription</key>
+			<string>M7C10 Patch (.3105)</string>
+			<key>UTTypeIdentifier</key>
+			<string>vn.iosvn.m7c10.patch</string>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>3105</string>
 				</array>
 			</dict>
 		</dict>
@@ -193,6 +234,24 @@
 				<key>public.filename-extension</key>
 				<array>
 					<string>adbk</string>
+				</array>
+			</dict>
+		</dict>
+		<dict>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.data</string>
+				<string>public.zip-archive</string>
+			</array>
+			<key>UTTypeDescription</key>
+			<string>Wallpaper Package (.tendies)</string>
+			<key>UTTypeIdentifier</key>
+			<string>vn.iosvn.m7c10.tendies</string>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>tendies</string>
 				</array>
 			</dict>
 		</dict>

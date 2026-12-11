@@ -6043,6 +6043,16 @@ static BOOL wq_design_switch_allowed(UIViewController *host, UISwitch *toggle);
 // M7C10: shows a screen taken from 3105 (Patches, Wallpapers, About) over
 // `from`. Open Patch Files and Log in those screens close it and continue in
 // WQ Files' own navigation.
+static UINavigationController *m7c_navigation(UIViewController *vc)
+{
+    if ([vc isKindOfClass:UINavigationController.class]) return (UINavigationController *)vc;
+    if ([vc isKindOfClass:UITabBarController.class]) {
+        UIViewController *selected = ((UITabBarController *)vc).selectedViewController;
+        if ([selected isKindOfClass:UINavigationController.class]) return (UINavigationController *)selected;
+    }
+    return vc.navigationController;
+}
+
 static void m7c_present(UIViewController *from, UIViewController *screen)
 {
     __weak UIViewController *weakFrom = from;
@@ -6051,14 +6061,14 @@ static void m7c_present(UIViewController *from, UIViewController *screen)
         if (!presenter) return;
         [presenter dismissViewControllerAnimated:YES completion:^{
             WQDirViewController *dir = [[WQDirViewController alloc] initWithPath:path title:WQVerbatim(path.lastPathComponent)];
-            [presenter.navigationController pushViewController:dir animated:YES];
+            [m7c_navigation(presenter) pushViewController:dir animated:YES];
         }];
     });
     m7c_set_open_log_handler(^{
         UIViewController *presenter = weakFrom;
         if (!presenter) return;
         [presenter dismissViewControllerAnimated:YES completion:^{
-            [presenter.navigationController pushViewController:[WQLogViewController new] animated:YES];
+            [m7c_navigation(presenter) pushViewController:[WQLogViewController new] animated:YES];
         }];
     });
     [from presentViewController:screen animated:YES completion:nil];
@@ -8100,6 +8110,20 @@ static UIViewController *wq_make_root_view_controller(void)
 
 static UIViewController *wq_top_view_controller(void);
 
+// M7C10: a .3105 patch or .tendies wallpaper package opened with M7C10.
+static void m7c_open_incoming(NSURL *url)
+{
+    [M7CHost openIncomingFile:url completion:^(UIViewController *screen, NSString *refusal) {
+        UIViewController *top = wq_top_view_controller();
+        if (!top) return;
+        if (refusal) {
+            wq_alert(top, WQVerbatim(m7c_localized(@"wallpaper.operation_failed")) ?: @"", WQVerbatim(refusal));
+            return;
+        }
+        m7c_present(top, screen);
+    }];
+}
+
 @interface WQSceneDelegate : UIResponder <UIWindowSceneDelegate>
 @property (nonatomic, strong) UIWindow *window;
 @end
@@ -8143,7 +8167,8 @@ static BOOL wq_crashed_last_run_take(void);
     self.window.tintColor = accent ? wq_theme_accent() : nil;
 }
 
-// A .wqtheme or inspector .zip opened with WQ Files (share sheet, Files app).
+// A .wqtheme, inspector .zip, .3105 patch or .tendies wallpaper package
+// opened with M7C10 (share sheet, Files app).
 - (void)scene:(UIScene *)scene openURLContexts:(NSSet<UIOpenURLContext *> *)contexts
 {
     for (UIOpenURLContext *context in contexts) {
@@ -8154,6 +8179,8 @@ static BOOL wq_crashed_last_run_take(void);
             dispatch_async(dispatch_get_main_queue(), ^{ wq_import_theme_url(wq_top_view_controller(), url); });
         else if ([ext isEqualToString:@"zip"])   // a custom inspector (#45)
             dispatch_async(dispatch_get_main_queue(), ^{ wq_install_inspector_url(wq_top_view_controller(), url); });
+        else if ([ext isEqualToString:@"3105"] || [ext isEqualToString:@"tendies"])   // M7C10
+            dispatch_async(dispatch_get_main_queue(), ^{ m7c_open_incoming(url); });
     }
 }
 

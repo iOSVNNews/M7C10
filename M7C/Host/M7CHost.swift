@@ -28,6 +28,39 @@ public final class M7CHost: NSObject {
         }
     }
 
+    /// A .3105 or .tendies file opened with M7C10 (share sheet, Files app).
+    /// A patch goes to the Patch screen's import; a wallpaper package is
+    /// checked and staged first. `completion` gets the screen to show and,
+    /// when a wallpaper package was refused, why.
+    @MainActor
+    @objc public static func openIncomingFile(
+        _ url: URL,
+        completion: @escaping (UIViewController, String?) -> Void
+    ) {
+        if url.pathExtension.lowercased() == "3105" {
+            let controller = patchController()
+            draftCoordinator?.presentImport(url)
+            completion(controller, nil)
+            return
+        }
+        let language = AppLanguage.current
+        DispatchQueue.global(qos: .userInitiated).async {
+            var refusal: String?
+            do {
+                _ = try WallpaperPackageStore.importPackage(from: url)
+                log("wallpaper: staged \(url.lastPathComponent) opened from another app")
+            } catch {
+                let key = (error as? WallpaperLabError)?.localizationKey ?? "wallpaper.error.unknown"
+                refusal = language.text(key)
+                log("wallpaper: refused \(url.lastPathComponent) opened from another app")
+            }
+            let message = refusal
+            Task { @MainActor in
+                completion(patchController(), message)
+            }
+        }
+    }
+
     @MainActor
     @objc public static func wallpaperController() -> UIViewController {
         host { close in
