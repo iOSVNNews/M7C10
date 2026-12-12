@@ -106,7 +106,7 @@ struct MGCacheDataLayout: Equatable, Sendable {
     }
 
     static func resolveFromLoadedLibrary() -> Result<MGCacheDataLayout, MGCacheLayoutError> {
-        guard let image = m7c_copy_mobilegestalt_image() as? [String: Any] else {
+        guard let image = m7c_copy_mobilegestalt_image() else {
             return .failure(.libraryUnavailable("libMobileGestalt.dylib image unavailable on this platform."))
         }
         return scan(image: image)

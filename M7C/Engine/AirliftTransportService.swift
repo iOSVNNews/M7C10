@@ -102,7 +102,7 @@ enum AirliftServiceError: LocalizedError, Equatable {
     var errorDescription: String? {
         switch self {
         case .missingPairingFile:
-            return AppLanguage.text("m7c.airlift.err.no_pairing")
+            return AppLanguage.current.text("m7c.airlift.err.no_pairing")
         case .invalidPairingFile(let detail):
             return detail
         case .missingBundledResource(let name):
@@ -110,7 +110,7 @@ enum AirliftServiceError: LocalizedError, Equatable {
         case .unsafePath(let path):
             return "Unsafe path: \(path)"
         case .noBackupAvailable:
-            return AppLanguage.text("m7c.airlift.err.no_backup")
+            return AppLanguage.current.text("m7c.airlift.err.no_backup")
         case .validationFailed(let detail), .ffiFailed(let detail):
             return detail
         }
