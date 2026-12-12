@@ -129,8 +129,8 @@ static int wq_hd_mach_lookup_status(const char *service)
         fn = (sb_check_fn)dlsym(RTLD_DEFAULT, "sandbox_check");
     });
     if (!fn) return -1;
-    // SANDBOX_FILTER_GLOBAL_NAME (2) | SANDBOX_CHECK_NO_REPORT (0x0010)
-    return fn(getpid(), "mach-lookup", 2 | 0x0010, service);
+    // SANDBOX_FILTER_GLOBAL_NAME = 2 (no extra flags so Darwin never returns EINVAL)
+    return fn(getpid(), "mach-lookup", 2, service);
 }
 
 static BOOL wq_hd_probe_connection(BOOL useLocalProtocol,
@@ -155,16 +155,18 @@ static BOOL wq_hd_probe_connection(BOOL useLocalProtocol,
 
     Protocol *realProto = useLocalProtocol ? nil : NSProtocolFromString(@"VCVoiceShortcutManagerXPCInterface");
     id iface = [ifaceCls interfaceWithProtocol:realProto ?: @protocol(WQHotd0gVoiceShortcuts)];
-    Class wrapperCls = NSClassFromString(@"FPSandboxingURLWrapper");
-    SEL resolveSel = @selector(resolveBookmarkData:completion:);
-    if (wrapperCls) {
-        NSSet *existing = [iface classesForSelector:resolveSel argumentIndex:0 ofReply:YES];
-        NSMutableSet *allowed = existing ? [existing mutableCopy] : [NSMutableSet set];
-        [allowed addObject:wrapperCls];
-        [iface setClasses:allowed forSelector:resolveSel argumentIndex:0 ofReply:YES];
-    }
-    if (!realProto && !useLocalProtocol) {
-        wq_log(@"hotd0g: VCVoiceShortcutManagerXPCInterface absent; using local protocol");
+    if (!realProto) {
+        Class wrapperCls = NSClassFromString(@"FPSandboxingURLWrapper");
+        SEL resolveSel = @selector(resolveBookmarkData:completion:);
+        if (wrapperCls) {
+            NSSet *existing = [iface classesForSelector:resolveSel argumentIndex:0 ofReply:YES];
+            NSMutableSet *allowed = existing ? [existing mutableCopy] : [NSMutableSet set];
+            [allowed addObject:wrapperCls];
+            [iface setClasses:allowed forSelector:resolveSel argumentIndex:0 ofReply:YES];
+        }
+        if (!useLocalProtocol) {
+            wq_log(@"hotd0g: VCVoiceShortcutManagerXPCInterface absent; using local protocol");
+        }
     }
 
     [conn setRemoteObjectInterface:iface];
@@ -260,9 +262,8 @@ static BOOL wq_hd_connect(NSString *_Nullable *outError)
     }
 
     if (!ok) {
-        NSString *msg = machCheck > 0
-            ? [NSString stringWithFormat:@"sandbox mach-lookup denied; %@", err ?: @"?"]
-            : (err ?: @"VoiceShortcuts XPC failed");
+        BOOL hasProto = NSProtocolFromString(@"VCVoiceShortcutManagerXPCInterface") != nil;
+        NSString *msg = [NSString stringWithFormat:@"%@ [sb=%d proto=%d]", err ?: @"VoiceShortcuts XPC failed", machCheck, hasProto ? 1 : 0];
         wq_log(@"hotd0g: VoiceShortcuts XPC %@", msg);
         if (outError) *outError = msg;
         wq_hd_set_status([@"connect failed: " stringByAppendingString:msg]);
