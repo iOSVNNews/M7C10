@@ -7,6 +7,8 @@ M7C10 ([https://github.com/iOSVNNews/M7C10](https://github.com/iOSVNNews/M7C10),
 | WQ Files 0.9.51 | kolbicz | https://github.com/kolbicz/WQFiles | GPL-3.0-or-later |
 | 3105 (Patch and Wallpaper code) | YangJiii | https://github.com/YangJiiii/3105 | GPL-3.0 |
 | hotd0g (`Hotd0gShim.m` / VoiceShortcuts + FileProvider escape) | Simon Münch (lostfnm) | https://github.com/lostfnm/hotd0g | GPL-3.0-or-later |
+| blobswap (PhotosFileProvider traversal & `0x2070` mutation) | roooot (rooootdev) | https://github.com/rooootdev/blobswap | Upstream source |
+| blobswap UI & `com.apple.developer.siri` signing guide | YangJiii (YangJiiii) | https://github.com/YangJiiii/blobswap | Upstream source |
 | worse_query technique | Taj C (forcequit) | https://github.com/forcequitOS/worse_query | GPL-3.0-or-later |
 | EnsWilde (AirLift tweaks, Dialer themes, MobileGestalt/Config tweaks, NeoSpring) | nguyenls3005-cell (`@neonmodder123` & `@skadz108` for NeoSpring) | https://github.com/nguyenls3005-cell/EnsWilde | GPL-3.0-or-later |
 | FilzaSlop (`InstallCoordination` path & `MobileHouseArrest` patterns) | 0xjohnnydev | https://github.com/0xjohnnydev/FilzaSlop | Upstream source |

@@ -14,7 +14,7 @@ M7C10 tự động chọn cơ chế vượt sandbox phù hợp nhất lúc khở
 | --- | --- | --- | --- |
 | **`worse_query`** | iOS `26.0 – 26.7.3`, `27.0 – 27.3 beta 1` | Cấp token sandbox container qua `wq_query` (`WQAccess.m`, `WQWorseQueryPatchedBuild` trong `WQAccessSafety.h`) | Yêu cầu ký giữ quyền App Group (`group.vn.iosvn.m7c10` bằng AltStore / SideStore). Tự động ngắt từ iOS 27.3 beta 2+. |
 | **`MobileHouseArrest`** | iOS `18.x`, `26.x`, `27 beta 1–4` | `WQMCMBridge.m` (`wq_set_mcm_hooks`) giao tiếp với `ContainerManager` | Tự kích hoạt khi ký bằng Bundle ID `com.apple.mobile.MobileHouseArrest`. Hỗ trợ thêm `System Data` và `System Groups`. |
-| **`hotd0g`** | iOS `15.0 – 27.3 (RC)` | `WQHotd0gBridge.m` (`wq_set_hotd0g_hooks`) kết nối `com.apple.siri.VoiceShortcuts.xpc` (`VCVoiceShortcutManagerXPCInterface`) để giải mã bookmark `fp:` (`0x2070`) giả mạo qua `PhotosFileProvider` & `com.apple.FileProvider.LocalStorage` (`fid=<inode>`) | Chạy song song với `worse_query` (và chạy được kể cả khi không có App Group). Mở các nhánh quyền `mobile` dưới `/private/var/mobile/Containers`, `/private/var/mobile/Media` và `/private/var/mobile/Library`. Cần có carrier FileProvider (thường từ `Mobile Documents/com~apple~CloudDocs` hoặc `Shared/AppGroup/*/File Provider Storage`). |
+| **`hotd0g` / `blobswap`** | iOS `15.0 – 27.3` | `WQHotd0gBridge.m` (`wq_set_hotd0g_hooks`) kết nối `com.apple.siri.VoiceShortcuts.xpc` (`VCVoiceShortcutManagerXPCInterface`) để giải mã bookmark `fp:` (`0x2070`) giả mạo qua `PhotosFileProvider` & `com.apple.FileProvider.LocalStorage` (`fid=<inode>`) | Chạy song song với `worse_query` (và chạy được kể cả khi không có App Group). Mở các nhánh quyền `mobile` dưới `/private/var/mobile/Containers`, `/private/var/mobile/Media` và `/private/var/mobile/Library`. Cần có carrier FileProvider (`Mobile Documents/com~apple~CloudDocs` hoặc `File Provider Storage`) và **chứng chỉ ký có quyền `com.apple.developer.siri`** (chứng chỉ Apple miễn phí trên AltStore/SideStore thiếu quyền Siri nên sẽ báo lỗi `NSCocoaErrorDomain 4097`). |
 | **AirLift (Lockdown / AFC Bridge)** | Tới iOS `27.2 beta 2+` (khi có pairing) | `M7CAirliftBridge.h/.m` (`vendor/AirliftFFI/ios-arm64/libairlift_ffi.a`) + `AirliftTransportService.swift` | Kiến trúc `AirliftTransportProviding` và thông báo `.m7cAirliftExternalConfigDidUpdate` cho phép ghép nối không cần LocalVPN theo cơ chế StikDebug mà không phụ thuộc app StikDebug ngoài, kèm nhập thủ công `.plist` / `.mobiledevicepairing`. |
 
 > **Tối ưu hiệu năng & Fallback:**
@@ -32,7 +32,7 @@ M7C10 tự động chọn cơ chế vượt sandbox phù hợp nhất lúc khở
 - **Đổi ngôn ngữ tức thì không cần thoát app (`WQLocalization.h/.m`, `Localization.swift`, `M7CHost.swift`):** Đóng gói 44 gói `.lproj` (`en`, `vi`, `zh-Hans`...); khi chọn ngôn ngữ, `WQReloadLanguage()` phát `WQLanguageDidChangeNotification`, cập nhật cả UIKit và SwiftUI (`M7CLanguageObserver`) + đổi hướng LTR/RTL ngay lập tức.
 
 ### Tinh chỉnh, Bản vá, Hình nền & AirLift (`M7C/`)
-- **Bản vá (`.3105`)** (`PatchProjectsView.swift`, `DevicePatchService.swift`): thay file vào dữ liệu app có sao lưu gốc và khôi phục an toàn.
+- **Bản vá (`.3105`)** (`PatchProjectsView.swift`, `DevicePatchService.swift`, `PatchDraftCoordinator.swift`): thay file vào dữ liệu app có sao lưu gốc, khôi phục an toàn, kèm nhập/sao chép **mã chia sẻ (`3105:...`)** và liên kết **`threeoneosfive://import?url=...`**.
 - **Hình nền (`.tendies`)** (`WallpaperLabView.swift`, `WallpaperInstaller.swift`, `wallpaper_zip.c`): cài/khôi phục hình nền PosterBoard.
 - **Chủ đề bàn phím gọi (`.passthm`)** (`DialerThemeView.swift`, `DialerThemeService.swift`): mặc định `TelephonyUI-10` trên iOS 27.
 - **Tinh chỉnh hệ thống (`SystemTweaksView.swift`, `SystemTweaksService.swift`, `MobileGestaltLayout.swift`, `RespringHelper.swift`):**
@@ -51,19 +51,21 @@ M7C10 tự động chọn cơ chế vượt sandbox phù hợp nhất lúc khở
 
 1. Mỗi lần đẩy code lên nhánh `main`, GitHub Actions (`macos-26`) tự động chạy toàn bộ `./tests/run_all_tests.sh` (test C/ObjC, `M7CEngineTests`, đồng bộ 44 `.lproj`, policy & kiểm tra link `arm64`) và `./build.sh` để xuất bản `M7C10.ipa` tại [Releases](https://github.com/iOSVNNews/M7C10/releases).
 2. Cài đặt bằng **AltStore** hoặc **SideStore** (giữ App Group `group.vn.iosvn.m7c10` cho `worse_query`), hoặc ký với Bundle ID `com.apple.mobile.MobileHouseArrest` để dùng `MobileHouseArrest`.
-3. Để `hotd0g` lấy được carrier FileProvider trên iOS 15–27.3 RC, thiết bị cần có sẵn mục trong `/private/var/mobile/Library/Mobile Documents` (ví dụ bật iCloud Drive / app Tệp) hoặc `File Provider Storage`.
+3. Để `hotd0g` / `blobswap` hoạt động trên iOS 15–27.3, cần ký IPA bằng chứng chỉ trả phí/Esign/Xcode có quyền `com.apple.developer.siri` (tài khoản Apple miễn phí qua AltStore/SideStore thiếu quyền này nên sẽ gặp lỗi XPC `4097`), đồng thời thiết bị cần có sẵn mục trong `/private/var/mobile/Library/Mobile Documents` (ví dụ bật iCloud Drive / app Tệp) hoặc `File Provider Storage`.
 
 ---
 
-## Ghi công các Repo nguồn & Dự án Fork (Upstream Credits)
+## Cảm ơn & Ghi công các Tác giả / Dự án Nguồn (Credits)
 
-**M7C10** thuộc bản quyền phát triển của **iOSVN** ([iOSVNNews/M7C10](https://github.com/iOSVNNews/M7C10)), phát hành theo giấy phép **GNU GPL v3.0 trở lên**, được xây dựng trên nền tảng và tích hợp mã nguồn từ các dự án mã nguồn mở sau:
+Xin chân thành cảm ơn các tác giả, nhà nghiên cứu bảo mật và các dự án mã nguồn mở đã đóng góp nền tảng và kỹ thuật cho **M7C10**. **M7C10** thuộc bản quyền phát triển của **iOSVN** ([iOSVNNews/M7C10](https://github.com/iOSVNNews/M7C10)), phát hành theo giấy phép **GNU GPL v3.0 trở lên**, được xây dựng trên nền tảng và tích hợp từ:
 
 | Dự án / Tác giả | Kho lưu trữ | Đóng góp trong M7C10 |
 | --- | --- | --- |
 | **WQ Files** — *kolbicz* | [kolbicz/WQFiles](https://github.com/kolbicz/WQFiles) | Nền tảng quản lý file/container gốc, `WQAccess` / `WQApps` / `WQTrash`, bộ trình xem/sửa file, giao diện Prism & Classic |
-| **3105** — *YangJiii* | [YangJiiii/3105](https://github.com/YangJiiii/3105) | Bộ `.3105` Patches, `.tendies` Wallpaper Lab, hệ thống giao diện tối GitHub `DesignSystem` & tích hợp SwiftUI |
-| **hotd0g** — *Simon Münch (lostfnm)* | [lostfnm/hotd0g](https://github.com/lostfnm/hotd0g) | Cơ chế vượt sandbox iOS 15.0–27.3 RC (`VoiceShortcuts.xpc` + serialize bookmark `0x2070` + `PhotosFileProvider` & `LocalStorage fid=`) |
+| **3105** — *YangJiii* | [YangJiiii/3105](https://github.com/YangJiiii/3105) | Bộ `.3105` Patches, URL chia sẻ & mã chia sẻ, `.tendies` Wallpaper Lab, hệ thống giao diện tối GitHub `DesignSystem` & tích hợp SwiftUI |
+| **hotd0g** — *Simon Münch (lostfnm)* | [lostfnm/hotd0g](https://github.com/lostfnm/hotd0g) | Cơ chế vượt sandbox gốc iOS 15.0–27.3 RC (`VoiceShortcuts.xpc` + serialize bookmark `0x2070` + `PhotosFileProvider` & `LocalStorage fid=`) |
+| **blobswap** — *roooot* | [rooootdev/blobswap](https://github.com/rooootdev/blobswap) | PoC `blobswap` sửa record `0x2070` qua `PhotosFileProvider` traversal cho iOS 17.0–27.3 |
+| **blobswap (UI & Hướng dẫn ký)** — *YangJiii* | [YangJiiii/blobswap](https://github.com/YangJiiii/blobswap) | Cơ chế log chẩn đoán & hướng dẫn yêu cầu `com.apple.developer.siri` qua Esign giải thích mã lỗi XPC `4097` |
 | **worse_query** — *Taj C (forcequit)* | [forcequitOS/worse_query](https://github.com/forcequitOS/worse_query) | Kỹ thuật lấy token vùng chứa iOS 26.0–27.3 beta 1 |
 | **EnsWilde** — *nguyenls3005-cell* | [nguyenls3005-cell/EnsWilde](https://github.com/nguyenls3005-cell/EnsWilde) | MobileGestalt / CacheExtra editor, Config Tweaks, `.passthm` Dialer Themes, bộ tinh chỉnh AirLift (Wallet, tắt âm ghi âm cuộc gọi, Feature Flags), NeoSpring (`@neonmodder123` & `@skadz108`) |
 | **FilzaSlop** — *0xjohnnydev* | [0xjohnnydev/FilzaSlop](https://github.com/0xjohnnydev/FilzaSlop) | Đường dẫn `InstallCoordination` chỉ đọc & cơ chế bridge **MobileHouseArrest** |

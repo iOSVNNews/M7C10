@@ -3,6 +3,8 @@
 //  M7C10
 //
 //  Adapted from lostfnm/hotd0g (https://github.com/lostfnm/hotd0g),
+//  rooootdev/blobswap (https://github.com/rooootdev/blobswap), and
+//  YangJiiii/blobswap (https://github.com/YangJiiii/blobswap),
 //  with byte-exact bookmark serialization (BMRead32/BMEmit/RebuildWithKey),
 //  multi-source FileProvider carrier discovery, negative caching, and diagnostics.
 //
@@ -263,7 +265,8 @@ static BOOL wq_hd_connect(NSString *_Nullable *outError)
 
     if (!ok) {
         BOOL hasProto = NSProtocolFromString(@"VCVoiceShortcutManagerXPCInterface") != nil;
-        NSString *msg = [NSString stringWithFormat:@"%@ [sb=%d proto=%d]", err ?: @"VoiceShortcuts XPC failed", machCheck, hasProto ? 1 : 0];
+        NSString *siriHint = (code == 4097) ? @"; needs com.apple.developer.siri cert" : @"";
+        NSString *msg = [NSString stringWithFormat:@"%@ [sb=%d proto=%d%@]", err ?: @"VoiceShortcuts XPC failed", machCheck, hasProto ? 1 : 0, siriHint];
         wq_log(@"hotd0g: VoiceShortcuts XPC %@", msg);
         if (outError) *outError = msg;
         wq_hd_set_status([@"connect failed: " stringByAppendingString:msg]);
@@ -755,6 +758,7 @@ static BOOL wq_hd_try_plain_bookmark(NSString *canonical, NSString **outErr)
 static BOOL wq_hd_try_photos_route(NSString *canonical, NSString **outErr)
 {
     NSString *mediaRoot = @"/private/var/mobile/Media";
+    NSString *libraryRoot = @"/private/var/mobile/Library";
     NSString *containersRoot = @"/private/var/mobile/Containers";
     NSString *item = nil;
 
@@ -764,6 +768,10 @@ static BOOL wq_hd_try_photos_route(NSString *canonical, NSString **outErr)
         item = @"../../../../../Media";
     } else if ([canonical hasPrefix:[mediaRoot stringByAppendingString:@"/"]]) {
         item = [@"../../../../../Media" stringByAppendingString:[canonical substringFromIndex:mediaRoot.length]];
+    } else if ([canonical isEqualToString:libraryRoot]) {
+        item = @"../../../../../Library";
+    } else if ([canonical hasPrefix:[libraryRoot stringByAppendingString:@"/"]]) {
+        item = [@"../../../../../Library" stringByAppendingString:[canonical substringFromIndex:libraryRoot.length]];
     } else if ([canonical isEqualToString:containersRoot]) {
         item = @"../../../..";
     } else if ([canonical hasPrefix:[containersRoot stringByAppendingString:@"/"]]) {

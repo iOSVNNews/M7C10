@@ -191,6 +191,7 @@ enum PatchPackageError: Error, Equatable {
     case resetFailed
     case invalidImportLink
     case remoteImportFailed
+    case shareCodeTooLarge
 }
 
 extension PatchPackageError: LocalizedError {
@@ -218,6 +219,7 @@ extension PatchPackageError: LocalizedError {
         case .resetFailed: return "patch.error.reset"
         case .invalidImportLink: return "patch.error.invalid_import_link"
         case .remoteImportFailed: return "patch.error.remote_import"
+        case .shareCodeTooLarge: return "patch.error.share_code_too_large"
         }
     }
 
@@ -248,6 +250,7 @@ enum PatchPackageLimits {
     static let minimumKDFIterations = 100_000
     static let defaultKDFIterations = 250_000
     static let maximumKDFIterations = 1_000_000
+    static let maximumShareCodeBytes = 2 * 1024 * 1024
 }
 
 enum PatchPathValidator {

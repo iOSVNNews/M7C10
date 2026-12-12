@@ -71,6 +71,16 @@ public final class M7CHost: NSObject {
     ) {
         if url.pathExtension.lowercased() == "3105" {
             let controller = patchController()
+            if let data = try? PatchProjectLibrary.readExternalPackage(at: url) {
+                draftCoordinator?.presentImportData(data)
+            } else {
+                draftCoordinator?.presentImport(url)
+            }
+            completion(controller, nil)
+            return
+        }
+        if url.scheme?.lowercased() == PatchImportRoute.urlScheme {
+            let controller = patchController()
             draftCoordinator?.presentImport(url)
             completion(controller, nil)
             return

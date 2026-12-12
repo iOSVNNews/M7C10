@@ -14,7 +14,7 @@ M7C10 automatically selects the best available non-jailbreak access mechanism at
 | --- | --- | --- | --- |
 | **`worse_query`** | iOS `26.0 – 26.7.3`, `27.0 – 27.3 beta 1` | Exploits App Group sandbox query flags (`wq_query` / `WQWorseQueryPatchedBuild` in `WQAccess.m` & `WQAccessSafety.h`) | Requires App Group entitlement (`group.vn.iosvn.m7c10`) preserved during signing (AltStore / SideStore). Disabled automatically on iOS 27.3 beta 2+. |
 | **`MobileHouseArrest`** | iOS `18.x`, `26.x`, `27 beta 1–4` | `WQMCMBridge.m` (`wq_set_mcm_hooks`) querying `ContainerManager` | Activates when signed with bundle ID `com.apple.mobile.MobileHouseArrest` (`wq_mcm_is_mobile_house_arrest`). Covers System Data & System Groups as well as App containers. |
-| **`hotd0g`** | iOS `15.0 – 27.3 (RC)` | `WQHotd0gBridge.m` (`wq_set_hotd0g_hooks`) connecting to `com.apple.siri.VoiceShortcuts.xpc` (`VCVoiceShortcutManagerXPCInterface`) to resolve forged `fp:` (`0x2070`) FileProvider bookmarks (`PhotosFileProvider` traversal + `com.apple.FileProvider.LocalStorage` `fid=<inode>` fallback) | Works alongside `worse_query` (and without an App Group). Unlocks `/private/var/mobile/Containers`, `/private/var/mobile/Media`, and `/private/var/mobile/Library` mobile-owned paths. Requires a FileProvider carrier bookmark (typically from `/private/var/mobile/Library/Mobile Documents/com~apple~CloudDocs` or `Shared/AppGroup/*/File Provider Storage`). |
+| **`hotd0g` / `blobswap`** | iOS `15.0 – 27.3` | `WQHotd0gBridge.m` (`wq_set_hotd0g_hooks`) connecting to `com.apple.siri.VoiceShortcuts.xpc` (`VCVoiceShortcutManagerXPCInterface`) to resolve forged `fp:` (`0x2070`) FileProvider bookmarks (`PhotosFileProvider` traversal + `com.apple.FileProvider.LocalStorage` `fid=<inode>` fallback) | Works alongside `worse_query` (and without an App Group). Unlocks `/private/var/mobile/Containers`, `/private/var/mobile/Media`, and `/private/var/mobile/Library` mobile-owned paths. Requires a FileProvider carrier bookmark (`Mobile Documents/com~apple~CloudDocs` or `File Provider Storage`) and a signing certificate with `com.apple.developer.siri` (free AltStore/SideStore certs without Siri entitlement fail with XPC `NSCocoaErrorDomain 4097`). |
 | **AirLift (Hostless Lockdown/AFC Bridge)** | Up to iOS `27.2 beta 2+` (with pairing) | `M7CAirliftBridge.h/.m` (`vendor/AirliftFFI/ios-arm64/libairlift_ffi.a`) + `AirliftTransportService.swift` | Pluggable pairing transport (`AirliftTransportProviding` / `.m7cAirliftExternalConfigDidUpdate` hook) designed for LocalVPN-free StikDebug-style pairing workflows without depending on the external StikDebug app, plus manual `.plist` / `.mobiledevicepairing` import. |
 
 > **System Areas & Performance Safeguards:**
@@ -32,7 +32,7 @@ M7C10 automatically selects the best available non-jailbreak access mechanism at
 - **Live Multilingual UI (`WQLocalization.h/.m`, `Localization.swift`, `M7CHost.swift`):** Ships 44 `.lproj` localizations (`en`, `vi`, `zh-Hans`, etc.) and updates both UIKit (`WQReloadLanguage` + `WQLanguageDidChangeNotification`) and SwiftUI (`M7CLanguageObserver`) live in-app without restarting or exiting.
 
 ### Tweaks, Patches, Wallpapers & AirLift (`M7C/`)
-- **Patches (`PatchProjectsView.swift`, `DevicePatchService.swift`):** `.3105` container file-replacement packages with optional encryption keys, durable original backups, and rollback.
+- **Patches (`PatchProjectsView.swift`, `DevicePatchService.swift`, `PatchDraftCoordinator.swift`):** `.3105` container file-replacement packages with optional encryption keys, durable original backups, rollback, plus **Share Code (`3105:...`) / `threeoneosfive://import?url=...` link** import & copy.
 - **Wallpaper Lab (`WallpaperLabView.swift`, `WallpaperInstaller.swift`, `wallpaper_zip.c`):** `.tendies` PosterBoard wallpaper installation, preference refresh, and stock restore.
 - **Dialer Themes (`DialerThemeView.swift`, `DialerThemeService.swift`):** `.passthm` keypad artwork backup/apply/restore (defaults to `TelephonyUI-10` on iOS 27).
 - **System Tweaks (`SystemTweaksView.swift`, `SystemTweaksService.swift`, `MobileGestaltLayout.swift`, `RespringHelper.swift`):**
@@ -82,19 +82,21 @@ Every push to `main` triggers `.github/workflows` on `macos-26`, running `tests/
 ### Installing on iPhone
 1. Download `M7C10.ipa` from [Releases](https://github.com/iOSVNNews/M7C10/releases).
 2. Sideload with **AltStore** or **SideStore** (preserves the App Group entitlement `group.vn.iosvn.m7c10` needed for `worse_query`), or sign with `com.apple.mobile.MobileHouseArrest` for `MobileHouseArrest` support.
-3. For `hotd0g` FileProvider carrier extraction on iOS 15–27.3 RC, ensure **iCloud Drive / Files** (`Mobile Documents` or `File Provider Storage`) is initialized on the device.
+3. For `hotd0g` / `blobswap` FileProvider bookmark escape on iOS 15–27.3, sign with a paid/Esign/Xcode certificate carrying `com.apple.developer.siri` (free AltStore/SideStore profiles lack `com.apple.developer.siri` and hit XPC `4097`) and ensure **iCloud Drive / Files** (`Mobile Documents` or `File Provider Storage`) is initialized on the device.
 
 ---
 
-## Upstream Forks, Integrations & Credits
+## Upstream Forks, Acknowledgments & Credits
 
-**M7C10** is maintained by **iOSVN** ([iOSVNNews/M7C10](https://github.com/iOSVNNews/M7C10)) under **GNU GPL v3.0 or later** and builds directly on / integrates code from the following open-source projects and researchers:
+Thank you to all the developers, security researchers, and open-source projects whose work made **M7C10** possible. **M7C10** is maintained by **iOSVN** ([iOSVNNews/M7C10](https://github.com/iOSVNNews/M7C10)) under **GNU GPL v3.0 or later** and builds directly on / integrates code and research from:
 
 | Project / Author | Repository | Contribution to M7C10 |
 | --- | --- | --- |
 | **WQ Files** — *kolbicz* | [kolbicz/WQFiles](https://github.com/kolbicz/WQFiles) | Base file/container browser architecture, `WQAccess` / `WQApps` / `WQTrash` / editors, Prism & Classic UI, localization framework |
-| **3105** — *YangJiii* | [YangJiiii/3105](https://github.com/YangJiiii/3105) | `.3105` Patch engine & UI, `.tendies` Wallpaper Lab, GitHub-dark `DesignSystem` & `M7C` Swift UI integration |
-| **hotd0g** — *Simon Münch (lostfnm)* | [lostfnm/hotd0g](https://github.com/lostfnm/hotd0g) | iOS 15.0–27.3 RC sandbox escape (`VoiceShortcuts.xpc` + bookmark `0x2070` serializer + `PhotosFileProvider` traversal + `LocalStorage` `fid=`) |
+| **3105** — *YangJiii* | [YangJiiii/3105](https://github.com/YangJiiii/3105) | `.3105` Patch engine, share link scheme & UI, `.tendies` Wallpaper Lab, GitHub-dark `DesignSystem` & `M7C` Swift UI integration |
+| **hotd0g** — *Simon Münch (lostfnm)* | [lostfnm/hotd0g](https://github.com/lostfnm/hotd0g) | Original iOS 15.0–27.3 RC sandbox escape (`VoiceShortcuts.xpc` + bookmark `0x2070` serializer + `PhotosFileProvider` traversal + `LocalStorage` `fid=`) |
+| **blobswap** — *roooot* | [rooootdev/blobswap](https://github.com/rooootdev/blobswap) | Minimal `blobswap` PoC (`PhotosFileProvider` traversal & `0x2070` `fpid` bookmark mutation for iOS 17.0–27.3) |
+| **blobswap (Logging & Guide)** — *YangJiii* | [YangJiiii/blobswap](https://github.com/YangJiiii/blobswap) | In-app diagnostics logging model & `com.apple.developer.siri` Esign signing documentation explaining VoiceShortcuts XPC `4097` |
 | **worse_query** — *Taj C (forcequit)* | [forcequitOS/worse_query](https://github.com/forcequitOS/worse_query) | iOS 26.0–27.3 beta 1 sandbox container token technique |
 | **EnsWilde** — *nguyenls3005-cell* | [nguyenls3005-cell/EnsWilde](https://github.com/nguyenls3005-cell/EnsWilde) | MobileGestalt layout/CacheExtra editor, Config Tweaks, Dialer `.passthm` themes, AirLift tweaks (Apple Wallet, Silence Call Recording, Feature Flags), NeoSpring (`@neonmodder123` & `@skadz108`) |
 | **FilzaSlop** — *0xjohnnydev* | [0xjohnnydev/FilzaSlop](https://github.com/0xjohnnydev/FilzaSlop) | `InstallCoordination` read-only path & **MobileHouseArrest** ContainerManager bridge patterns |

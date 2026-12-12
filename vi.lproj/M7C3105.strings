@@ -422,3 +422,13 @@
 "patch.destination_placeholder" = "Library/duong_dan/tep";
 "m7c.about.copyright" = "Bản quyền © 2026 thuộc iOSVN";
 "m7c.credit.hotd0g" = "Vượt sandbox cho iOS 15.0 đến 27.3 RC qua VoiceShortcuts & FileProvider.";
+"m7c.credit.blobswap_roooot" = "Khai thác blobswap sửa bookmark 0x2070 qua PhotosFileProvider cho iOS 17.0–27.3.";
+"m7c.credit.blobswap_yangjiii" = "Giao diện log blobswap & hướng dẫn ký quyền com.apple.developer.siri trên Esign.";
+"patch.import_code" = "Nhập mã chia sẻ";
+"patch.import_code_title" = "Mã chia sẻ hoặc liên kết";
+"patch.import_code_footer" = "Dán mã chia sẻ 3105:..., liên kết threeoneosfive://import?url=... hoặc đường dẫn HTTPS trực tiếp tới gói .3105.";
+"patch.import_code_action" = "Nhập";
+"patch.import_code_paste" = "Dán từ Bảng nhớ tạm";
+"patch.copy_share_code" = "Sao chép mã chia sẻ";
+"patch.share_code_copied" = "Đã sao chép mã chia sẻ bản vá vào bảng nhớ tạm.";
+"patch.error.share_code_too_large" = "Bản vá lớn hơn 2 MB. Hãy dùng Xuất .3105 để chia sẻ dạng tệp.";

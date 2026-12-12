@@ -422,3 +422,13 @@
 "patch.destination_placeholder" = "Library/path/file";
 "m7c.about.copyright" = "Copyright © 2026 iOSVN";
 "m7c.credit.hotd0g" = "Sandbox escape for iOS 15.0 to 27.3 RC via VoiceShortcuts & FileProvider.";
+"m7c.credit.blobswap_roooot" = "blobswap PhotosFileProvider traversal & bookmark mutation for iOS 17.0–27.3.";
+"m7c.credit.blobswap_yangjiii" = "blobswap logging UI & com.apple.developer.siri Esign signing guide.";
+"patch.import_code" = "Import Share Code";
+"patch.import_code_title" = "Share Code or Link";
+"patch.import_code_footer" = "Paste a 3105:... share code, a threeoneosfive://import?url=... link, or a direct HTTPS URL to a .3105 package.";
+"patch.import_code_action" = "Import";
+"patch.import_code_paste" = "Paste from Clipboard";
+"patch.copy_share_code" = "Copy Share Code";
+"patch.share_code_copied" = "The patch share code has been copied to your clipboard.";
+"patch.error.share_code_too_large" = "This patch is larger than 2 MB. Use Export .3105 to share it as a file instead.";

@@ -8,7 +8,7 @@ import UniformTypeIdentifiers
 
 private enum PatchPackagePickerPolicy {
     static let packageType = UTType(filenameExtension: "3105") ?? .data
-    static let allowedContentTypes: [UTType] = [packageType, .data]
+    static let allowedContentTypes: [UTType] = [packageType, .data, .item]
     static let copiesSelectedDocument = true
 }
 
@@ -17,13 +17,27 @@ private enum WallpaperPackagePickerPolicy {
     static let allowedContentTypes: [UTType] = [packageType, .data]
 }
 
+private enum PatchProjectsSheet: Identifiable {
+    case create
+    case importer
+    case shareCode
+    case wallpaperImporter
+
+    var id: Int {
+        switch self {
+        case .create: return 0
+        case .importer: return 1
+        case .shareCode: return 2
+        case .wallpaperImporter: return 3
+        }
+    }
+}
+
 struct PatchProjectsView: View {
     @Environment(\.appLanguage) private var language
     @EnvironmentObject private var draftCoordinator: PatchDraftCoordinator
     @EnvironmentObject private var store: PatchProjectStore
-    @State private var showCreate = false
-    @State private var showImporter = false
-    @State private var showWallpaperImporter = false
+    @State private var activeSheet: PatchProjectsSheet?
     @State private var searchText = ""
     @State private var wallpaperPackages: [WallpaperStagedPackage] = []
     @State private var wallpaperImportFeedback: WallpaperImportFeedback?
@@ -149,7 +163,83 @@ struct PatchProjectsView: View {
                     }
                 }
                 .listStyle(.insetGrouped)
-            .m7cList()
+                .m7cList()
+                .sheet(item: $activeSheet) { sheet in
+                    switch sheet {
+                    case .importer:
+                        FileDocumentPicker(
+                            allowedContentTypes: PatchPackagePickerPolicy.allowedContentTypes,
+                            copiesSelectedDocument: PatchPackagePickerPolicy.copiesSelectedDocument,
+                            allowsMultipleSelection: false,
+                            onSelection: { result in
+                                var importedData: Data?
+                                var readError: PatchPackageError?
+                                if case .success(let urls) = result, let url = urls.first {
+                                    do {
+                                        importedData = try PatchProjectLibrary.readExternalPackage(at: url)
+                                    } catch let error as PatchPackageError {
+                                        readError = error
+                                    } catch {
+                                        readError = .invalidProject
+                                    }
+                                }
+                                activeSheet = nil
+                                if let importedData {
+                                    store.importPackage(data: importedData)
+                                } else if let readError {
+                                    store.presentImportError(readError)
+                                }
+                            },
+                            onCancel: {
+                                activeSheet = nil
+                            }
+                        )
+                        .ignoresSafeArea()
+                    case .create:
+                        PatchProjectEditorView(
+                            existingProject: nil,
+                            passwordIsProtected: false
+                        ) { project, password in
+                            store.create(project: project, password: password)
+                        }
+                    case .shareCode:
+                        PatchShareCodeSheet { rawCode in
+                            activeSheet = nil
+                            store.importPackage(from: PatchImportRoute.resolveShareInput(rawCode))
+                        }
+                    case .wallpaperImporter:
+                        FileDocumentPicker(
+                            allowedContentTypes: WallpaperPackagePickerPolicy.allowedContentTypes,
+                            copiesSelectedDocument: true,
+                            allowsMultipleSelection: true,
+                            onSelection: { result in
+                                activeSheet = nil
+                                if case .success(let urls) = result, !urls.isEmpty {
+                                    importWallpaperPackages(urls)
+                                }
+                            },
+                            onCancel: {
+                                activeSheet = nil
+                            }
+                        )
+                        .ignoresSafeArea()
+                    }
+                }
+                .alert(item: $wallpaperPendingDeletion) { package in
+                    Alert(
+                        title: Text(language.text("wallpaper.delete_title")),
+                        message: Text(language.text(
+                            "wallpaper.delete_message",
+                            package.displayName
+                        )),
+                        primaryButton: .destructive(
+                            Text(language.text("common.delete"))
+                        ) {
+                            deleteWallpaperPackage(package)
+                        },
+                        secondaryButton: .cancel(Text(language.text("common.cancel")))
+                    )
+                }
             }
             .navigationTitle(language.text("tab.installed"))
             .navigationBarTitleDisplayMode(.inline)
@@ -157,17 +247,22 @@ struct PatchProjectsView: View {
                 ToolbarItem(placement: .navigationBarTrailing) {
                     Menu {
                         Button {
-                            showCreate = true
+                            activeSheet = .create
                         } label: {
                             Label(language.text("patch.new"), systemImage: "doc.badge.plus")
                         }
                         Button {
-                            showImporter = true
+                            activeSheet = .importer
                         } label: {
                             Label(language.text("patch.import"), systemImage: "square.and.arrow.down")
                         }
                         Button {
-                            showWallpaperImporter = true
+                            activeSheet = .shareCode
+                        } label: {
+                            Label(language.text("patch.import_code"), systemImage: "link.badge.plus")
+                        }
+                        Button {
+                            activeSheet = .wallpaperImporter
                         } label: {
                             Label(
                                 language.text("wallpaper.import"),
@@ -190,31 +285,6 @@ struct PatchProjectsView: View {
                     onOpenLogs: onOpenLogs
                 )
             }
-            .sheet(isPresented: $showImporter) {
-                FileDocumentPicker(
-                    allowedContentTypes: PatchPackagePickerPolicy.allowedContentTypes,
-                    copiesSelectedDocument: PatchPackagePickerPolicy.copiesSelectedDocument,
-                    allowsMultipleSelection: false,
-                    onSelection: { result in
-                        showImporter = false
-                        if case .success(let urls) = result, let url = urls.first {
-                            store.importPackage(at: url)
-                        }
-                    },
-                    onCancel: {
-                        showImporter = false
-                    }
-                )
-                .ignoresSafeArea()
-            }
-            .sheet(isPresented: $showCreate) {
-                PatchProjectEditorView(
-                    existingProject: nil,
-                    passwordIsProtected: false
-                ) { project, password in
-                    store.create(project: project, password: password)
-                }
-            }
             .sheet(item: $draftCoordinator.request) { request in
                 PatchProjectEditorView(
                     existingProject: nil,
@@ -225,43 +295,11 @@ struct PatchProjectsView: View {
                     draftCoordinator.clear()
                 }
             }
-            .sheet(isPresented: $showWallpaperImporter) {
-                FileDocumentPicker(
-                    allowedContentTypes: WallpaperPackagePickerPolicy.allowedContentTypes,
-                    copiesSelectedDocument: true,
-                    allowsMultipleSelection: true,
-                    onSelection: { result in
-                        showWallpaperImporter = false
-                        if case .success(let urls) = result, !urls.isEmpty {
-                            importWallpaperPackages(urls)
-                        }
-                    },
-                    onCancel: {
-                        showWallpaperImporter = false
-                    }
-                )
-                .ignoresSafeArea()
-            }
             .alert(item: $wallpaperImportFeedback) { feedback in
                 Alert(
                     title: Text(language.text(feedback.titleKey)),
                     message: Text(feedback.message),
                     dismissButton: .default(Text(language.text("common.ok")))
-                )
-            }
-            .alert(item: $wallpaperPendingDeletion) { package in
-                Alert(
-                    title: Text(language.text("wallpaper.delete_title")),
-                    message: Text(language.text(
-                        "wallpaper.delete_message",
-                        package.displayName
-                    )),
-                    primaryButton: .destructive(
-                        Text(language.text("common.delete"))
-                    ) {
-                        deleteWallpaperPackage(package)
-                    },
-                    secondaryButton: .cancel(Text(language.text("common.cancel")))
                 )
             }
             .onAppear {
@@ -290,6 +328,7 @@ struct PatchProjectsView: View {
                 consumeExternalImport()
             }
         }
+        .patchStorePresentation(store)
     }
 
     private func consumeExternalImport() {
@@ -415,9 +454,14 @@ struct PatchProjectsView: View {
                 .font(.m7c(.subheadline))
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
-            Button(language.text("patch.new")) { showCreate = true }
-                .buttonStyle(.bordered)
-                .controlSize(.large)
+            HStack(spacing: 12) {
+                Button(language.text("patch.new")) { activeSheet = .create }
+                    .buttonStyle(.bordered)
+                    .controlSize(.large)
+                Button(language.text("patch.import_code")) { activeSheet = .shareCode }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
+            }
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 64)
@@ -606,12 +650,20 @@ struct PatchUnlockView: View {
 }
 
 private struct PatchStorePresentationModifier: ViewModifier {
+    @Environment(\.appLanguage) private var language
     @ObservedObject var store: PatchProjectStore
 
     func body(content: Content) -> some View {
         content
             .sheet(item: $store.passwordRequest, onDismiss: store.cancelUnlock) { request in
                 PatchUnlockView(store: store, request: request)
+            }
+            .alert(item: $store.alert) { alert in
+                Alert(
+                    title: Text(language.text(alert.titleKey)),
+                    message: Text(alert.message(language: language)),
+                    dismissButton: .default(Text(language.text("common.ok")))
+                )
             }
     }
 }
@@ -790,6 +842,11 @@ private struct PatchProjectDetailView: View {
 
                     Button(action: prepareExport) {
                         actionLabel("patch.export", systemImage: "square.and.arrow.up")
+                    }
+                    .disabled(isWorking)
+
+                    Button(action: copyShareCode) {
+                        actionLabel("patch.copy_share_code", systemImage: "doc.on.doc")
                     }
                     .disabled(isWorking)
                 } footer: {
@@ -985,6 +1042,30 @@ private struct PatchProjectDetailView: View {
     }
 
     private func prepareExport() {
+        synchronizeThenRun { item in
+            await MainActor.run {
+                shareRequest = PatchShareRequest(url: item.packageURL)
+            }
+        }
+    }
+
+    private func copyShareCode() {
+        synchronizeThenRun { item in
+            let data = try PatchProjectLibrary.readPackage(at: item.packageURL)
+            let code = try PatchImportRoute.shareCode(for: data)
+            await MainActor.run {
+                UIPasteboard.general.string = code
+                actionAlert = PatchStoreAlert(
+                    titleKey: "common.done",
+                    messageKey: "patch.share_code_copied"
+                )
+            }
+        }
+    }
+
+    private func synchronizeThenRun(
+        _ work: @escaping (PatchLibraryItem) async throws -> Void
+    ) {
         guard let item else { return }
         isWorking = true
         Task.detached(priority: .userInitiated) {
@@ -994,8 +1075,10 @@ private struct PatchProjectDetailView: View {
                 }
                 await MainActor.run {
                     store.reload()
+                }
+                try await work(item)
+                await MainActor.run {
                     isWorking = false
-                    shareRequest = PatchShareRequest(url: item.packageURL)
                 }
             } catch let error as PatchPackageError {
                 await MainActor.run {
@@ -1161,6 +1244,69 @@ private struct PatchProjectDetailView: View {
             return error.localizationArgument
         }
         return nil
+    }
+}
+
+private struct PatchShareCodeSheet: View {
+    @Environment(\.appLanguage) private var language
+    @Environment(\.dismiss) private var dismiss
+    @State private var rawInput = ""
+
+    let onImport: (String) -> Void
+
+    private var canSubmit: Bool {
+        !rawInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextEditor(text: $rawInput)
+                        .font(.caption.monospaced())
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .frame(minHeight: 140)
+                    HStack(spacing: 12) {
+                        Button {
+                            if let pasted = UIPasteboard.general.string {
+                                rawInput = pasted
+                            }
+                        } label: {
+                            Label(language.text("patch.import_code_paste"), systemImage: "doc.on.clipboard")
+                        }
+                        Spacer()
+                        if !rawInput.isEmpty {
+                            Button(role: .destructive) {
+                                rawInput = ""
+                            } label: {
+                                Text(language.text("common.clear"))
+                            }
+                        }
+                    }
+                } header: {
+                    Text(language.text("patch.import_code_title"))
+                } footer: {
+                    Text(language.text("patch.import_code_footer"))
+                }
+            }
+            .m7cList()
+            .navigationTitle(language.text("patch.import_code"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(language.text("common.cancel")) { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(language.text("patch.import_code_action")) {
+                        let submitted = rawInput
+                        dismiss()
+                        onImport(submitted)
+                    }
+                    .disabled(!canSubmit)
+                }
+            }
+        }
     }
 }
 

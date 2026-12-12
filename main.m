@@ -8194,7 +8194,11 @@ static BOOL wq_crashed_last_run_take(void);
 {
     for (UIOpenURLContext *context in contexts) {
         NSURL *url = context.URL;
-        if (!url.isFileURL) continue;
+        if (!url.isFileURL) {
+            if ([url.scheme.lowercaseString isEqualToString:@"threeoneosfive"])
+                dispatch_async(dispatch_get_main_queue(), ^{ m7c_open_incoming(url); });
+            continue;
+        }
         NSString *ext = url.pathExtension.lowercaseString;
         if ([ext isEqualToString:@"wqtheme"])
             dispatch_async(dispatch_get_main_queue(), ^{ wq_import_theme_url(wq_top_view_controller(), url); });

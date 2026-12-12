@@ -431,5 +431,32 @@ do {
     check(false, "AirLift tests threw \(error)")
 }
 
+// MARK: .3105 Share Codes & URLs
+
+do {
+    let sample = try PatchPackageCodec.encodeNew(
+        project: project,
+        password: nil,
+        kdfIterations: PatchPackageLimits.minimumKDFIterations
+    )
+    let code = try PatchImportRoute.shareCode(for: sample.data)
+    check(code.hasPrefix("3105:"), "Share code carries 3105: prefix")
+    check(PatchImportRoute.resolveShareInput(code) == .inlineData(sample.data), "Resolves prefixed share code")
+    let rawB64 = sample.data.base64EncodedString()
+    check(PatchImportRoute.resolveShareInput("  \n\(rawB64)\n ") == .inlineData(sample.data), "Resolves raw base64 share code")
+    let deepURL = URL(string: "threeoneosfive://import?url=https://example.com/demo.3105")!
+    check(PatchImportRoute.resolve(deepURL) == .remote(URL(string: "https://example.com/demo.3105")!), "Resolves threeoneosfive://import?url=...")
+    check(PatchImportRoute.resolveShareInput("https://example.com/demo.3105") == .remote(URL(string: "https://example.com/demo.3105")!), "Resolves direct HTTPS import link")
+    check(PatchImportRoute.resolveShareInput("http://example.com/insecure.3105") == .invalid, "Rejects insecure HTTP import link")
+    check(PatchImportRoute.resolveShareInput("not a share code") == .invalid, "Rejects invalid share code input")
+    let tempPkg = fm.temporaryDirectory.appendingPathComponent("unit-import-\(UUID().uuidString).3105")
+    try sample.data.write(to: tempPkg)
+    defer { try? fm.removeItem(at: tempPkg) }
+    let coordinatedData = try PatchProjectLibrary.readExternalPackage(at: tempPkg)
+    check(coordinatedData == sample.data, "Reads external .3105 package via file coordination")
+} catch {
+    check(false, "Share code tests threw \(error)")
+}
+
 print("\(failures == 0 ? "PASSED" : "FAILED"): \(failures) failure(s)")
 exit(failures == 0 ? 0 : 1)

@@ -370,3 +370,13 @@
 "patch.destination_placeholder" = "Library/路径/文件";
 "m7c.about.copyright" = "版权所有 © 2026 iOSVN";
 "m7c.credit.hotd0g" = "适用于 iOS 15.0 至 27.3 RC 的 VoiceShortcuts + FileProvider 沙盒绕过。";
+"m7c.credit.blobswap_roooot" = "blobswap PhotosFileProvider 路径穿越与书签替换（iOS 17.0–27.3）。";
+"m7c.credit.blobswap_yangjiii" = "blobswap 日志界面与 Esign com.apple.developer.siri 签名指南。";
+"patch.import_code" = "导入分享码";
+"patch.import_code_title" = "分享码或链接";
+"patch.import_code_footer" = "粘贴 3105:... 分享码、threeoneosfive://import?url=... 链接，或直连 .3105 包的 HTTPS 地址。";
+"patch.import_code_action" = "导入";
+"patch.import_code_paste" = "从剪贴板粘贴";
+"patch.copy_share_code" = "复制分享码";
+"patch.share_code_copied" = "已将补丁分享码复制到剪贴板。";
+"patch.error.share_code_too_large" = "补丁包大于 2 MB，请改用“导出 .3105”以文件形式分享。";

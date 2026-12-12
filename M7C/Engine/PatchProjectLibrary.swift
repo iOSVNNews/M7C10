@@ -130,6 +130,35 @@ enum PatchProjectLibrary {
         return try Data(contentsOf: url, options: .mappedIfSafe)
     }
 
+    /// Reads an external `.3105` package picked from Files or opened via share
+    /// sheet/Inbox using security-scoped access and file coordination so
+    /// FileProvider or temporary Inbox permissions cannot lapse mid-import.
+    static func readExternalPackage(at url: URL) throws -> Data {
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer {
+            if scoped { url.stopAccessingSecurityScopedResource() }
+        }
+        var coordinatedError: NSError?
+        var readResult: Result<Data, Error>?
+        let coordinator = NSFileCoordinator(filePresenter: nil)
+        coordinator.coordinate(readingItemAt: url, options: [], error: &coordinatedError) { coordinatedURL in
+            readResult = Result {
+                let values = try? coordinatedURL.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
+                if values?.isDirectory == true || values?.isSymbolicLink == true {
+                    throw PatchPackageError.invalidProject
+                }
+                return try Data(contentsOf: coordinatedURL)
+            }
+        }
+        if let coordinatedError {
+            throw coordinatedError
+        }
+        guard let readResult else {
+            throw PatchPackageError.invalidProject
+        }
+        return try readResult.get()
+    }
+
     static func save(
         data: Data,
         projectName: String,

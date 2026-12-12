@@ -23,6 +23,8 @@ struct M7CAboutView: View {
         M7CCredit(name: "FilzaJailedDS — 34306", detailKey: "m7c.credit.filza_jailbreak", url: "https://github.com/34306/FilzaJailedDS"),
         M7CCredit(name: "worse_query — Taj C (forcequit)", detailKey: "m7c.credit.worse_query", url: "https://github.com/forcequitOS/worse_query"),
         M7CCredit(name: "hotd0g — Simon Münch (lostfnm)", detailKey: "m7c.credit.hotd0g", url: "https://github.com/lostfnm/hotd0g"),
+        M7CCredit(name: "blobswap — roooot", detailKey: "m7c.credit.blobswap_roooot", url: "https://github.com/rooootdev/blobswap"),
+        M7CCredit(name: "blobswap UI & Guide — YangJiii", detailKey: "m7c.credit.blobswap_yangjiii", url: "https://github.com/YangJiiii/blobswap"),
         M7CCredit(name: "KAMUI — murk-sus", detailKey: "m7c.credit.kamui", url: "https://github.com/murk-sus"),
         M7CCredit(name: "Pocket Poster / Nugget — leminlimez", detailKey: "m7c.credit.tendies", url: "https://github.com/leminlimez/Pocket-Poster"),
     ]

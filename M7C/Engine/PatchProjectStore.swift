@@ -36,6 +36,7 @@ final class PatchProjectStore: ObservableObject {
     }
 
     private var pendingUnlock: PendingUnlock?
+    private var queuedImportSource: PatchImportSource?
 
     init() {
         isBusy = true
@@ -52,6 +53,7 @@ final class PatchProjectStore: ObservableObject {
     private func finishInitialLoad(_ loadedItems: [PatchLibraryItem]) {
         items = loadedItems
         isBusy = false
+        drainQueuedImportIfIdle()
     }
 
     func create(project: PatchProject, password: String?) {
@@ -103,26 +105,15 @@ final class PatchProjectStore: ObservableObject {
     }
 
     func importPackage(at sourceURL: URL) {
-        guard !isBusy else { return }
+        guard !isBusy else {
+            queuedImportSource = .file(sourceURL)
+            return
+        }
         isBusy = true
-        let hasAccess = sourceURL.startAccessingSecurityScopedResource()
         Task.detached(priority: .userInitiated) { [weak self] in
-            defer {
-                if hasAccess { sourceURL.stopAccessingSecurityScopedResource() }
-            }
             do {
-                let data = try PatchProjectLibrary.readPackage(at: sourceURL)
-                let summary = try PatchPackageCodec.inspect(data)
-                let existingURL = await self?.existingPackageURL(for: summary.packageID)
-                if let pending = try Self.persistImportedPackage(
-                    data: data,
-                    summary: summary,
-                    existingURL: existingURL
-                ) {
-                    await self?.requestPassword(pending: pending)
-                } else {
-                    await self?.finishOperation(successMessageKey: "patch.imported_message")
-                }
+                let data = try PatchProjectLibrary.readExternalPackage(at: sourceURL)
+                try await self?.finishImport(data: data)
             } catch let error as PatchPackageError {
                 await self?.failOperation(error)
             } catch {
@@ -137,23 +128,17 @@ final class PatchProjectStore: ObservableObject {
         password: String? = nil,
         origin: PatchPackageOrigin? = nil
     ) -> Bool {
-        guard !isBusy else { return false }
+        guard !isBusy else {
+            if password == nil, origin == nil {
+                queuedImportSource = .inlineData(data)
+                return true
+            }
+            return false
+        }
         isBusy = true
         Task.detached(priority: .userInitiated) { [weak self] in
             do {
-                let summary = try PatchPackageCodec.inspect(data)
-                let existingURL = await self?.existingPackageURL(for: summary.packageID)
-                if let pending = try Self.persistImportedPackage(
-                    data: data,
-                    summary: summary,
-                    existingURL: existingURL,
-                    password: password,
-                    origin: origin
-                ) {
-                    await self?.requestPassword(pending: pending)
-                } else {
-                    await self?.finishOperation(successMessageKey: "patch.imported_message")
-                }
+                try await self?.finishImport(data: data, password: password, origin: origin)
             } catch let error as PatchPackageError {
                 await self?.failOperation(error)
             } catch {
@@ -168,14 +153,26 @@ final class PatchProjectStore: ObservableObject {
     }
 
     func importPackage(from source: PatchImportSource) {
+        guard !isBusy else {
+            queuedImportSource = source
+            return
+        }
         switch source {
         case .file(let url):
             importPackage(at: url)
         case .remote(let url):
             importPackage(fromRemoteURL: url)
+        case .inlineData(let data):
+            importPackage(data: data)
         case .invalid:
             present(.invalidImportLink)
         }
+    }
+
+    private func drainQueuedImportIfIdle() {
+        guard !isBusy, passwordRequest == nil, let next = queuedImportSource else { return }
+        queuedImportSource = nil
+        importPackage(from: next)
     }
 
     private func importPackage(fromRemoteURL remoteURL: URL) {
@@ -203,22 +200,32 @@ final class PatchProjectStore: ObservableObject {
                 }
 
                 let data = try PatchProjectLibrary.readPackage(at: temporaryURL)
-                let summary = try PatchPackageCodec.inspect(data)
-                let existingURL = await self?.existingPackageURL(for: summary.packageID)
-                if let pending = try Self.persistImportedPackage(
-                    data: data,
-                    summary: summary,
-                    existingURL: existingURL
-                ) {
-                    await self?.requestPassword(pending: pending)
-                } else {
-                    await self?.finishOperation(successMessageKey: "patch.imported_message")
-                }
+                try await self?.finishImport(data: data)
             } catch let error as PatchPackageError {
                 await self?.failOperation(error)
             } catch {
                 await self?.failOperation(.remoteImportFailed)
             }
+        }
+    }
+
+    private nonisolated func finishImport(
+        data: Data,
+        password: String? = nil,
+        origin: PatchPackageOrigin? = nil
+    ) async throws {
+        let summary = try PatchPackageCodec.inspect(data)
+        let existingURL = await existingPackageURL(for: summary.packageID)
+        if let pending = try Self.persistImportedPackage(
+            data: data,
+            summary: summary,
+            existingURL: existingURL,
+            password: password,
+            origin: origin
+        ) {
+            await requestPassword(pending: pending)
+        } else {
+            await finishOperation(successMessageKey: "patch.imported_message")
         }
     }
 
@@ -276,6 +283,7 @@ final class PatchProjectStore: ObservableObject {
     func cancelUnlock() {
         clearPendingUnlock()
         isBusy = false
+        drainQueuedImportIfIdle()
     }
 
     func clearUnlockError() {
@@ -416,11 +424,14 @@ final class PatchProjectStore: ObservableObject {
         reload()
         isBusy = false
         alert = PatchStoreAlert(titleKey: "common.done", messageKey: successMessageKey)
+        drainQueuedImportIfIdle()
     }
 
     private func failOperation(_ error: PatchPackageError) {
         isBusy = false
+        log("patch: operation failed (\(error.localizationKey))")
         present(error)
+        drainQueuedImportIfIdle()
     }
 
     private func failUnlock(_ error: PatchPackageError) {
