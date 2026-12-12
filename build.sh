@@ -110,10 +110,17 @@ xcrun --sdk iphoneos swiftc -target "$SWIFT_TARGET" -sdk "$SDK" -module-name WQF
 # M7C10: the Patch and Wallpaper code taken from 3105 is a second Swift
 # module. It uses WQ Files' access gate plus its on-device pairing bridge.
 # The pairing code does not grant access to other apps' data.
-CARGO_TARGET_DIR="$OUT/cargo-target" cargo build --locked --release \
-    --manifest-path "$ROOT/M7C/Pairing/rust/Cargo.toml" --target aarch64-apple-ios
-PAIRING_LIB="$OUT/cargo-target/aarch64-apple-ios/release/libm7c_pairing_ffi.a"
-[[ -f "$PAIRING_LIB" ]] || fail "Rust pairing library was not built"
+PAIRING_LIB_ARGS=()
+PAIRING_MANIFEST="$ROOT/M7C/Pairing/rust/Cargo.toml"
+if [[ -f "$PAIRING_MANIFEST" ]]; then
+    CARGO_TARGET_DIR="$OUT/cargo-target" cargo build --locked --release \
+        --manifest-path "$PAIRING_MANIFEST" --target aarch64-apple-ios
+    PAIRING_LIB="$OUT/cargo-target/aarch64-apple-ios/release/libm7c_pairing_ffi.a"
+    [[ -f "$PAIRING_LIB" ]] || fail "Rust pairing library was not built"
+    PAIRING_LIB_ARGS=("$PAIRING_LIB")
+elif [[ "${WQ_SKIP_PREFLIGHT:-0}" != 1 ]]; then
+    fail "Rust pairing source is missing"
+fi
 M7C_OBJECT="$OUT/M7C3105.o"
 xcrun --sdk iphoneos swiftc -target "$SWIFT_TARGET" -sdk "$SDK" -module-name M7C3105 -parse-as-library -O -wmo \
     -swift-version 5 -module-cache-path "$OUT/ModuleCache" -import-objc-header M7C/M7C-Bridging.h \
@@ -132,7 +139,7 @@ xcrun --sdk iphoneos clang -fobjc-arc -fmodules -fmodules-cache-path="$OUT/Modul
     M7C/Host/M7CAccess.m M7C/Host/M7CAirliftBridge.m M7C/Host/M7CStyle.m "$M7C_OBJECT" "$OUT/wallpaper_zip.o" \
     WQCore.m WQAccess.m WQMCMBridge.m WQHotd0gBridge.m WQScanTask.m WQLocalization.m WQLaunchServices.m WQUI.m WQSharing.m WQApps.m WQCache.m WQPlistEditor.m WQHexViewer.m WQSQLiteViewer.m WQSQLiteSave.m WQHealth.m WQTrash.m WQArchive.m WQSyntax.m WQMediaStream.m WQWebServer.m WQTheme.m WQInspector.m WQShortcuts.m WQCrash.m main.m "$SWIFT_OBJECT" \
     vendor/AirliftFFI/ios-arm64/libairlift_ffi.a \
-    "$PAIRING_LIB" -L "$SDK/usr/lib/swift" -Xlinker -rpath -Xlinker /usr/lib/swift -Xlinker -export_dynamic -Xlinker -u -Xlinker _ALGetGrappaToken -lc++ -lsqlite3 -lz -liconv -lresolv -o "$APP/WQFiles"
+    "${PAIRING_LIB_ARGS[@]}" -L "$SDK/usr/lib/swift" -Xlinker -rpath -Xlinker /usr/lib/swift -Xlinker -export_dynamic -Xlinker -u -Xlinker _ALGetGrappaToken -lc++ -lsqlite3 -lz -liconv -lresolv -o "$APP/WQFiles"
 cp Info.plist "$APP/Info.plist"
 # What the Shortcuts app reads to list the actions: without this folder in the
 # app, the Swift code is there but no action shows up.
