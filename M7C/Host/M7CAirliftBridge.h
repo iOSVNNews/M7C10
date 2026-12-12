@@ -16,8 +16,8 @@
 typedef void (*M7CAirliftPairReadyCallback)(void *_Nullable context,
                                             const char *_Nullable service_id,
                                             uint16_t port,
-                                            const char *const *_Nullable txt_keys,
-                                            const char *const *_Nullable txt_values,
+                                            const char *_Nullable const *_Nullable txt_keys,
+                                            const char *_Nullable const *_Nullable txt_values,
                                             size_t txt_count);
 typedef void (*M7CAirliftPairPinCallback)(void *_Nullable context, const char *_Nullable pin);
 

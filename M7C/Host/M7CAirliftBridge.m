@@ -56,8 +56,8 @@ typedef struct {
 static void M7CAirliftPairReadyTrampoline(void *ctx,
                                           const char *serviceID,
                                           uint16_t port,
-                                          const char *const *keys,
-                                          const char *const *values,
+                                          const char *_Nullable const *_Nullable keys,
+                                          const char *_Nullable const *_Nullable values,
                                           size_t count) {
     M7CAirliftPairCallbacks *callbacks = (M7CAirliftPairCallbacks *)ctx;
     if (callbacks && callbacks->ready) {
