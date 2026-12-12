@@ -449,6 +449,7 @@ do {
     check(PatchImportRoute.resolveShareInput("https://example.com/demo.3105") == .remote(URL(string: "https://example.com/demo.3105")!), "Resolves direct HTTPS import link")
     check(PatchImportRoute.resolveShareInput("http://example.com/insecure.3105") == .invalid, "Rejects insecure HTTP import link")
     check(PatchImportRoute.resolveShareInput("not a share code") == .invalid, "Rejects invalid share code input")
+    let fm = FileManager.default
     let tempPkg = fm.temporaryDirectory.appendingPathComponent("unit-import-\(UUID().uuidString).3105")
     try sample.data.write(to: tempPkg)
     defer { try? fm.removeItem(at: tempPkg) }
