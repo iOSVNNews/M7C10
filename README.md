@@ -13,9 +13,31 @@ M7C10 automatically selects the best available non-jailbreak access mechanism at
 | Backend | Target iOS Range | Mechanism & Entry Point | Notes |
 | --- | --- | --- | --- |
 | **`worse_query`** | iOS `26.0 – 26.7.3`, `27.0 – 27.3 beta 1` | Exploits App Group sandbox query flags (`wq_query` / `WQWorseQueryPatchedBuild` in `WQAccess.m` & `WQAccessSafety.h`) | Requires App Group entitlement (`group.vn.iosvn.m7c10`) preserved during signing (AltStore / SideStore). Disabled automatically on iOS 27.3 beta 2+. |
-| **`MobileHouseArrest`** | iOS `18.x`, `26.x`, `27 beta 1–4` | `WQMCMBridge.m` (`wq_set_mcm_hooks`) querying `ContainerManager` | Activates when signed with bundle ID `com.apple.mobile.MobileHouseArrest` (`wq_mcm_is_mobile_house_arrest`). Covers System Data & System Groups as well as App containers. |
+| **`MobileHouseArrest`** | iOS `26.x`, `27 beta 1–4` in this IPA | `WQMCMBridge.m` (`wq_set_mcm_hooks`) querying `ContainerManager` | Activates when signed with bundle ID `com.apple.mobile.MobileHouseArrest` (`wq_mcm_is_mobile_house_arrest`). The bridge code also supports older iOS releases, but this IPA requires iOS 26. Covers System Data & System Groups as well as App containers. |
 | **`hotd0g` / `blobswap`** | iOS `15.0 – 27.3` | `WQHotd0gBridge.m` (`wq_set_hotd0g_hooks`) connecting to `com.apple.siri.VoiceShortcuts.xpc` (`VCVoiceShortcutManagerXPCInterface`) to resolve forged `fp:` (`0x2070`) FileProvider bookmarks (`PhotosFileProvider` traversal + `com.apple.FileProvider.LocalStorage` `fid=<inode>` fallback) | Works alongside `worse_query` (and without an App Group). Unlocks `/private/var/mobile/Containers`, `/private/var/mobile/Media`, and `/private/var/mobile/Library` mobile-owned paths. Requires a FileProvider carrier bookmark (`Mobile Documents/com~apple~CloudDocs` or `File Provider Storage`) and a signing certificate with `com.apple.developer.siri` (free AltStore/SideStore certs without Siri entitlement fail with XPC `NSCocoaErrorDomain 4097`). |
 | **AirLift (Hostless Lockdown/AFC Bridge)** | Up to iOS `27.2 beta 2+` (with pairing) | `M7CAirliftBridge.h/.m` (`vendor/AirliftFFI/ios-arm64/libairlift_ffi.a`) + `AirliftTransportService.swift` | Pluggable pairing transport (`AirliftTransportProviding` / `.m7cAirliftExternalConfigDidUpdate` hook) designed for LocalVPN-free StikDebug-style pairing workflows without depending on the external StikDebug app, plus manual `.plist` / `.mobiledevicepairing` import. |
+
+## iOS Support, Screenshots & Access Limits
+
+The current IPA requires iOS 26.0 or later. The access backends target iOS 26.0–26.7.3 and iOS 27.0–27.3 beta 1; direct in-app pairing requires iOS 27 or later. `worse_query` is not supported on iOS 27.3 beta 2 or later.
+
+These screenshots show M7C10 1.1.0 (2) browsing `/private/var/mobile/Library` on an iPhone 17 Pro Max (`iPhone18,2`) running iOS 27.2.1 (24B156). They document that path on this device; they do not mean every listed folder can be read or changed.
+
+![M7C10 browsing Library on iOS 27.2.1](screenshots/M7C10-iOS-27.2.1-library-1.png)
+
+![More folders in Library on iOS 27.2.1](screenshots/M7C10-iOS-27.2.1-library-2.png)
+
+### Create a pairing file in M7C10
+
+1. Open **Tools → Pairing File** or **Tools → AirLift → Pairing & Transport → Create Pairing File**. Allow **Local Network** access if iOS asks.
+2. When M7C10 shows a code, open **Settings → Privacy & Security → Developer Mode**. Enable Developer Mode and restart if prompted, then choose **Pair with M7C10** and enter the code.
+3. Return to M7C10 after pairing completes. It stores the file in protected app data. Tap **Export Pairing File** to save it to Files, then import that file from AirLift.
+
+Direct pairing requires iOS 27 or later and Local Network access; it does not use a Local VPN. Keep M7C10 open while pairing is active. The pairing file contains device credentials, so only share it with an app you trust. Changing or resetting the passcode can invalidate it. Creating the file does not establish an RSD tunnel or grant root access.
+
+### Inspect files in a certificate bundle
+
+In M7C10, browse to a folder the app can read and open the `.bundle` directory. Tap a certificate file to preview it, or long-press and choose **Open As → Text / Image** for PEM/XML or **Hex Viewer** for binary DER. On iPhone, view installed root certificates at **Settings → General → About → Certificate Trust Settings**. M7C10 shows raw contents only; it does not parse X.509 fields, build certificate chains, or validate trust. iOS may block some system folders.
 
 > **System Areas & Performance Safeguards:**
 > - `WQAccess.m` skips legacy full-inode scans when `worse_query` is patched/unavailable and `hotd0g` directory enumeration (`wq_hotd0g_enumerate_dir`) is active, and uses `ENOENT` parent checks + bounded `kMaxGrants` (`192`) LRU handle caching with `gGrantLock` released across slow fallback grants.
@@ -58,8 +80,9 @@ M7C10/
 ├── WQLocalization.{h,m}        # Dynamic runtime localization reload + 44 .lproj tables
 ├── M7C/
 │   ├── Engine/                 # Swift services (AirLift, Wallet, CallSilence, FeatureFlags, Tweaks, Patch, Wallpaper, Dialer)
+│   ├── Pairing/                # On-device RemotePairing bridge (Rust FFI + C header)
 │   ├── Host/                   # ObjC/Swift bridge (M7CAccess, M7CAirliftBridge, M7CHost, M7CStyle)
-│   └── UI/                     # SwiftUI screens (AirLiftTweaksView, SystemTweaksView, WallpaperLabView, M7CAboutView, etc.)
+│   └── UI/                     # SwiftUI screens, including AirLiftTweaksView and PairingFileView
 ├── Resources/AirLift/          # Bundled silent greeting tones & Wallet placeholder assets
 ├── vendor/AirliftFFI/ios-arm64 # Prebuilt libairlift_ffi.a + airlift.h headers
 ├── icons/                      # 1024x1024 AppIcon variants (default, dark, tinted) compiled into Assets.car
@@ -82,9 +105,18 @@ Every push to `main` triggers `.github/workflows` on `macos-26`, running `tests/
 ### Installing on iPhone
 1. Download from [Releases](https://github.com/iOSVNNews/M7C10/releases):
    - **`M7C10.ipa`** — for **AltStore / SideStore** (preserves the App Group entitlement `group.vn.iosvn.m7c10` needed for `worse_query`).
-   - **`M7C10-Siri.ipa`** — pre-declared with `com.apple.developer.siri` alongside App Group for **Esign / Feather / purchased certificates** (required by `hotd0g` / `blobswap` when signing with a Siri-capable `.mobileprovision`).
 2. Or sign with `com.apple.mobile.MobileHouseArrest` where `MobileHouseArrest` is supported.
-3. For `hotd0g` / `blobswap` FileProvider bookmark escape on iOS 15–27.3, install directly on the home screen (not inside LiveContainer) with a certificate carrying `com.apple.developer.siri` and ensure **iCloud Drive / Files** (`Mobile Documents` or `File Provider Storage`) is initialized on the device.
+
+### Sign M7C10 so `hotd0g` receives the Siri entitlement
+
+`hotd0g` requires both the app signature and its provisioning profile to authorize `com.apple.developer.siri`. Free AltStore/SideStore certificates do not provide it. A profile that has Siri while the app signature omits it is not enough; the release IPA declares only the App Group by default.
+
+1. Prepare a matching `.p12` and `.mobileprovision` for the same Bundle ID, with `com.apple.developer.siri = true`. To keep `worse_query`, the profile must also authorize `group.vn.iosvn.m7c10`.
+2. In **ESign → Settings → Import certificate and provisioning profile**, import both files.
+3. Import `M7C10.ipa`, select that certificate/profile, then add Siri in the signer's **Custom Entitlements** options. Use [entitlements-hotd0g.plist](entitlements-hotd0g.plist) as a template if the signer accepts an entitlement plist. Keep the Bundle ID matched to the profile, then sign and install the app directly.
+4. Open M7C10's Log. The diagnostic should show `siri=1`. If it shows `siri=0` or XPC error `4097`, the profile or signature did not provide Siri. If your ESign build cannot edit custom entitlements, use a signer that can; merely choosing a Siri-capable profile does not add that entitlement to the app.
+
+Initialize iCloud Drive / **File Provider Storage** in Files for `hotd0g` / `blobswap`. iOS still restricts some other folders.
 
 ---
 

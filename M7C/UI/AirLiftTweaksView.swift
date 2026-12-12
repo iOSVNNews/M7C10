@@ -19,6 +19,7 @@ import UniformTypeIdentifiers
 private enum AirLiftSheet: Identifiable {
     case pairingImporter
     case pairingGuide
+    case pairingCreator
     case editCard(AppleWalletCard)
     case manualAddCard
     case archiveImportCard
@@ -28,6 +29,7 @@ private enum AirLiftSheet: Identifiable {
         switch self {
         case .pairingImporter: return "pairingImporter"
         case .pairingGuide: return "pairingGuide"
+        case .pairingCreator: return "pairingCreator"
         case .editCard(let card): return "edit:\(card.id)"
         case .manualAddCard: return "manualAddCard"
         case .archiveImportCard: return "archiveImportCard"
@@ -180,6 +182,8 @@ struct AirLiftTweaksView: View {
                     .ignoresSafeArea()
                 case .pairingGuide:
                     PairingGuideSheet()
+                case .pairingCreator:
+                    PairingFileView(onClose: { activeSheet = nil })
                 case .editCard(let card):
                     WalletCardEditorSheet(card: card) { updated in
                         saveWalletCard(updated)
@@ -277,6 +281,12 @@ struct AirLiftTweaksView: View {
                 activeSheet = .pairingGuide
             } label: {
                 Label(language.text("m7c.airlift.pairing_guide_btn"), systemImage: "questionmark.circle")
+            }
+
+            Button {
+                activeSheet = .pairingCreator
+            } label: {
+                Label(language.text("m7c.pairing.start"), systemImage: "qrcode.viewfinder")
             }
 
             HStack {

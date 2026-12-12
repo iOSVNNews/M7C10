@@ -22,6 +22,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios
+
       - name: Toolchain
         run: |
           xcodebuild -version
@@ -30,19 +35,6 @@ jobs:
 
       - name: Test and build
         run: WQFILES_FINAL_IPA="$GITHUB_WORKSPACE/M7C10.ipa" ./build.sh
-
-      - name: Package Siri-entitled IPA (Esign / dev cert)
-        run: |
-          SIRI_DIR=$(mktemp -d)
-          unzip -q "$GITHUB_WORKSPACE/M7C10.ipa" -d "$SIRI_DIR"
-          codesign -f -s - --entitlements entitlements-siri.plist "$SIRI_DIR/Payload/WQFiles.app"
-          codesign --verify --deep --strict "$SIRI_DIR/Payload/WQFiles.app"
-          SIGNED_ENTS=$(codesign -d --entitlements :- "$SIRI_DIR/Payload/WQFiles.app" 2>&1)
-          [[ "$SIGNED_ENTS" == *"com.apple.developer.siri"* ]]
-          [[ "$SIGNED_ENTS" == *"group.vn.iosvn.m7c10"* ]]
-          (cd "$SIRI_DIR" && zip -qry "$GITHUB_WORKSPACE/M7C10-Siri.ipa" Payload)
-          unzip -tqq "$GITHUB_WORKSPACE/M7C10-Siri.ipa"
-          rm -rf "$SIRI_DIR"
 
       # The org's Actions artifact storage is full, so publish the IPA as a release.
       # Publish a versioned latest release for every push to main, like TFTCoach.
@@ -55,14 +47,14 @@ jobs:
           TAG="v1.0.$RUN_NUMBER"
           SHORT="${GITHUB_SHA::7}"
           MSG="$(git log -1 --pretty=%s)"
-          printf 'M7C10 build #%s (commit %s)\n\n%s\n\n- M7C10.ipa: sign with AltStore or SideStore (keeps App Group for worse_query).\n- M7C10-Siri.ipa: includes com.apple.developer.siri entitlement for Esign/Feather/paid certs (hotd0g/blobswap).\n' "$RUN_NUMBER" "$SHORT" "$MSG" > release-notes.md
-          gh release create "$TAG" M7C10.ipa M7C10-Siri.ipa --target "$GITHUB_SHA" --title "M7C10 $TAG" --notes-file release-notes.md --latest
+          printf 'M7C10 build #%s (commit %s)\n\n%s\n\n- M7C10.ipa: sign with a profile that preserves the App Group for worse_query.\n' "$RUN_NUMBER" "$SHORT" "$MSG" > release-notes.md
+          gh release create "$TAG" M7C10.ipa --target "$GITHUB_SHA" --title "M7C10 $TAG" --notes-file release-notes.md --latest
 
       - name: Publish release
         if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" M7C10.ipa M7C10-Siri.ipa --verify-tag --title "M7C10 $GITHUB_REF_NAME" --generate-notes
+        run: gh release create "$GITHUB_REF_NAME" M7C10.ipa --verify-tag --title "M7C10 $GITHUB_REF_NAME" --generate-notes
 
       - name: Upload test logs on failure
         if: failure()

@@ -22,6 +22,7 @@ struct M7CAboutView: View {
         M7CCredit(name: "FilzaSlop — 0xjohnnydev", detailKey: "m7c.credit.filza_paths", url: "https://github.com/0xjohnnydev/FilzaSlop"),
         M7CCredit(name: "FilzaJailedDS — 34306", detailKey: "m7c.credit.filza_jailbreak", url: "https://github.com/34306/FilzaJailedDS"),
         M7CCredit(name: "worse_query — Taj C (forcequit)", detailKey: "m7c.credit.worse_query", url: "https://github.com/forcequitOS/worse_query"),
+        M7CCredit(name: "idevice — jkcoxson", detailKey: "m7c.credit.idevice_pairing", url: "https://github.com/jkcoxson/idevice"),
         M7CCredit(name: "hotd0g — Simon Münch (lostfnm)", detailKey: "m7c.credit.hotd0g", url: "https://github.com/lostfnm/hotd0g"),
         M7CCredit(name: "blobswap — roooot", detailKey: "m7c.credit.blobswap_roooot", url: "https://github.com/rooootdev/blobswap"),
         M7CCredit(name: "blobswap UI & Guide — YangJiii", detailKey: "m7c.credit.blobswap_yangjiii", url: "https://github.com/YangJiiii/blobswap"),
@@ -66,6 +67,21 @@ struct M7CAboutView: View {
                                 .foregroundStyle(AppTheme.accent)
                         }
                     }
+                }
+                Section(language.text("m7c.about.ios_title")) {
+                    Text(language.text("m7c.about.ios_support"))
+                        .font(.m7c(.footnote))
+                        .foregroundStyle(AppTheme.textMuted)
+                }
+                Section(language.text("m7c.about.access_title")) {
+                    Text(language.text("m7c.about.access_limits"))
+                        .font(.m7c(.footnote))
+                        .foregroundStyle(AppTheme.textMuted)
+                }
+                Section(language.text("m7c.about.cert_title")) {
+                    Text(language.text("m7c.about.cert_guide"))
+                        .font(.m7c(.footnote))
+                        .foregroundStyle(AppTheme.textMuted)
                 }
                 Section(language.text("m7c.about.license_title")) {
                     Text(language.text("m7c.about.license"))

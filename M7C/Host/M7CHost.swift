@@ -132,6 +132,18 @@ public final class M7CHost: NSObject {
     }
 
     @MainActor
+    @objc public static func pairingController() -> UIViewController {
+        host { close in
+            PairingFileView(onClose: close)
+        }
+    }
+
+    @MainActor
+    @objc public static func registerPairingBackgroundTask() {
+        M7CPairingController.shared.registerBackgroundTask()
+    }
+
+    @MainActor
     @objc public static func aboutController() -> UIViewController {
         host { close in
             M7CAboutView(onClose: close)

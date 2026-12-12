@@ -6096,7 +6096,7 @@ static BOOL wq_design_switch_allowed(UIViewController *host, UISwitch *toggle);
 
 #pragma mark - M7C10
 
-// M7C10: shows its Patch, Wallpaper, Dialer Theme and About screens over
+// M7C10: shows its Patch, Wallpaper, Dialer Theme, Pairing and About screens over
 // `from`. Open Patch Files and Log in those screens close it and continue in
 // WQ Files' own navigation.
 static UINavigationController *m7c_navigation(UIViewController *vc)
@@ -6416,6 +6416,7 @@ static NSString *m7c_tool_title(NSString *key)
         @[@"m7c.tool.dialer", @"circle.grid.3x3.fill", @"amber", @"m7c.tool.dialer_meta"],
         @[@"m7c.tool.tweaks", @"cpu.fill", @"blue", @"m7c.tool.tweaks_meta"],
         @[@"m7c.tool.airlift", @"paperplane.fill", @"violet", @"m7c.tool.airlift_meta"],
+        @[@"m7c.tool.pairing", @"qrcode.viewfinder", @"mint", @"m7c.tool.pairing_meta"],
     ];
     for (NSUInteger i = 0; i < tools.count; i++) {
         NSArray *t = tools[i];
@@ -6762,6 +6763,7 @@ static NSString *m7c_tool_title(NSString *key)
         case 6: m7c_present(self, [M7CHost dialerThemeController]); break;
         case 7: m7c_present(self, [M7CHost tweaksController]); break;
         case 8: m7c_present(self, [M7CHost airliftController]); break;
+        case 9: m7c_present(self, [M7CHost pairingController]); break;
         default: break;
     }
 }
@@ -7648,7 +7650,7 @@ static NSString *const kWQTroubleshootingFooter =
     // System Groups is the extra last row, on iOS 27 only.
     if (section == 3) return 1;
     if (section == 2) return 12;   // row 7: Sharing Password, row 8: Show Folder Sizes, row 9: App Store Icons, rows 10 and 11: Shortcuts read and change
-    return section == 0 ? (NSInteger)_locations.count + (wq_system_areas_reachable() ? 1 : 0) : 17;   // row 10: Release Notes; rows 11-16: M7C10
+    return section == 0 ? (NSInteger)_locations.count + (wq_system_areas_reachable() ? 1 : 0) : 18;   // row 10: Release Notes; rows 11-17: M7C10
 }
 
 - (NSString *)tableView:(UITableView *)tableView titleForHeaderInSection:(NSInteger)section
@@ -7776,6 +7778,7 @@ static NSString *const kWQTroubleshootingFooter =
                            @[@"m7c.tool.dialer", @"circle.grid.3x3.fill"],
                            @[@"m7c.tool.tweaks", @"slider.horizontal.3"],
                            @[@"m7c.tool.airlift", @"antenna.radiowaves.left.and.right"],
+                           @[@"m7c.tool.pairing", @"qrcode.viewfinder"],
                            @[@"m7c.about.title", @"info.circle"]];
         c.text = m7c_tool_title(tools[(NSUInteger)indexPath.row][0]);
         c.image = [UIImage systemImageNamed:tools[(NSUInteger)indexPath.row][1]];
@@ -7850,6 +7853,9 @@ static NSString *const kWQTroubleshootingFooter =
         m7c_present(self, [M7CHost airliftController]);
         return;
     } else if (indexPath.row == 16) {
+        m7c_present(self, [M7CHost pairingController]);
+        return;
+    } else if (indexPath.row == 17) {
         m7c_present(self, [M7CHost aboutController]);
         return;
     } else {
@@ -8479,6 +8485,14 @@ static BOOL wq_full_scan_has_background_time(void)
 @end
 
 @implementation WQAppDelegate
+
+- (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(NSDictionary *)launchOptions
+{
+    (void)application;
+    (void)launchOptions;
+    [M7CHost registerPairingBackgroundTask];
+    return YES;
+}
 
 - (UISceneConfiguration *)application:(UIApplication *)application
 configurationForConnectingSceneSession:(UISceneSession *)session

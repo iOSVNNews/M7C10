@@ -153,7 +153,20 @@
 	<key>MinimumOSVersion</key>
 	<string>26.0</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Wi-Fi Sharing lets browsers on your network open the folder you share.</string>
+	<string>M7C10 uses your local network for Wi-Fi sharing and on-device pairing.</string>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_remotepairing-pairable-host._tcp</string>
+		<string>_m7c10probe._tcp</string>
+	</array>
+	<key>BGTaskSchedulerPermittedIdentifiers</key>
+	<array>
+		<string>vn.iosvn.m7c10.pairing</string>
+	</array>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>processing</string>
+	</array>
 	<key>UIAppFonts</key>
 	<array>
 		<string>OpenSans-Light.ttf</string>

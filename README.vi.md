@@ -13,9 +13,31 @@ M7C10 tự động chọn cơ chế vượt sandbox phù hợp nhất lúc khở
 | Cơ chế | iOS hỗ trợ | Cách hoạt động & Mã nguồn | Ghi chú kỹ thuật |
 | --- | --- | --- | --- |
 | **`worse_query`** | iOS `26.0 – 26.7.3`, `27.0 – 27.3 beta 1` | Cấp token sandbox container qua `wq_query` (`WQAccess.m`, `WQWorseQueryPatchedBuild` trong `WQAccessSafety.h`) | Yêu cầu ký giữ quyền App Group (`group.vn.iosvn.m7c10` bằng AltStore / SideStore). Tự động ngắt từ iOS 27.3 beta 2+. |
-| **`MobileHouseArrest`** | iOS `18.x`, `26.x`, `27 beta 1–4` | `WQMCMBridge.m` (`wq_set_mcm_hooks`) giao tiếp với `ContainerManager` | Tự kích hoạt khi ký bằng Bundle ID `com.apple.mobile.MobileHouseArrest`. Hỗ trợ thêm `System Data` và `System Groups`. |
+| **`MobileHouseArrest`** | iOS `26.x`, `27 beta 1–4` trong IPA này | `WQMCMBridge.m` (`wq_set_mcm_hooks`) giao tiếp với `ContainerManager` | Tự kích hoạt khi ký bằng Bundle ID `com.apple.mobile.MobileHouseArrest`. Mã bridge còn tương thích các bản iOS cũ hơn, nhưng IPA này yêu cầu iOS 26. Hỗ trợ thêm `System Data` và `System Groups`. |
 | **`hotd0g` / `blobswap`** | iOS `15.0 – 27.3` | `WQHotd0gBridge.m` (`wq_set_hotd0g_hooks`) kết nối `com.apple.siri.VoiceShortcuts.xpc` (`VCVoiceShortcutManagerXPCInterface`) để giải mã bookmark `fp:` (`0x2070`) giả mạo qua `PhotosFileProvider` & `com.apple.FileProvider.LocalStorage` (`fid=<inode>`) | Chạy song song với `worse_query` (và chạy được kể cả khi không có App Group). Mở các nhánh quyền `mobile` dưới `/private/var/mobile/Containers`, `/private/var/mobile/Media` và `/private/var/mobile/Library`. Cần có carrier FileProvider (`Mobile Documents/com~apple~CloudDocs` hoặc `File Provider Storage`) và **chứng chỉ ký có quyền `com.apple.developer.siri`** (chứng chỉ Apple miễn phí trên AltStore/SideStore thiếu quyền Siri nên sẽ báo lỗi `NSCocoaErrorDomain 4097`). |
 | **AirLift (Lockdown / AFC Bridge)** | Tới iOS `27.2 beta 2+` (khi có pairing) | `M7CAirliftBridge.h/.m` (`vendor/AirliftFFI/ios-arm64/libairlift_ffi.a`) + `AirliftTransportService.swift` | Kiến trúc `AirliftTransportProviding` và thông báo `.m7cAirliftExternalConfigDidUpdate` cho phép ghép nối không cần LocalVPN theo cơ chế StikDebug mà không phụ thuộc app StikDebug ngoài, kèm nhập thủ công `.plist` / `.mobiledevicepairing`. |
+
+## iOS hỗ trợ, ảnh chụp và giới hạn truy cập
+
+IPA hiện tại yêu cầu iOS 26.0 trở lên. Các cơ chế truy cập được nhắm tới iOS 26.0–26.7.3 và iOS 27.0–27.3 beta 1; pairing trực tiếp trong app chỉ dùng được từ iOS 27. iOS 27.3 beta 2 trở lên chưa được hỗ trợ bởi `worse_query`.
+
+Hai ảnh dưới đây ghi lại M7C10 1.1.0 (2) trên iPhone 17 Pro Max (`iPhone18,2`), iOS 27.2.1 (24B156), đang duyệt `/private/var/mobile/Library`. Ảnh xác nhận đường dẫn này hiện ra trên máy đó; chúng không chứng minh mọi thư mục đều có thể đọc hoặc sửa.
+
+![M7C10 duyệt Library trên iOS 27.2.1](screenshots/M7C10-iOS-27.2.1-library-1.png)
+
+![Các thư mục khác trong Library trên iOS 27.2.1](screenshots/M7C10-iOS-27.2.1-library-2.png)
+
+### Tạo pairing file ngay trong M7C10
+
+1. Mở **Tools → Pairing File** hoặc **Tools → AirLift → Pairing & Transport → Create Pairing File**. Cho phép **Mạng cục bộ** nếu iOS hỏi.
+2. Khi M7C10 hiện mã, mở **Cài đặt → Quyền riêng tư & Bảo mật → Chế độ nhà phát triển**. Bật chế độ này và khởi động lại nếu iOS yêu cầu, rồi chọn **Pair with M7C10** và nhập mã.
+3. Khi hoàn tất, quay lại M7C10. App lưu file trong vùng dữ liệu riêng được bảo vệ; nhấn **Xuất tệp Pairing** để lưu vào Tệp. Sau đó vào AirLift và nhập file vừa lưu.
+
+Luồng này cần iOS 27 trở lên, quyền Mạng cục bộ và không cần Local VPN. Giữ app mở trong khi ghép đôi. Pairing file chứa thông tin xác thực, nên chỉ chia sẻ với app bạn tin cậy. Đổi hoặc đặt lại mật mã có thể làm file mất hiệu lực. Tạo pairing file không tự tạo tunnel RSD và không cấp quyền root.
+
+### Tự xem file trong bundle chứng chỉ
+
+Trong M7C10, duyệt tới thư mục mà app đọc được, mở thư mục `.bundle`, rồi nhấn file chứng chỉ để xem tự động hoặc nhấn giữ và chọn **Open As → Text / Image** cho PEM/XML hay **Hex Viewer** cho DER nhị phân. Với chứng chỉ gốc đã cài trên iPhone, mở **Cài đặt → Cài đặt chung → Giới thiệu → Cài đặt tin cậy chứng chỉ**. M7C10 hiển thị nội dung thô; app chưa phân tích trường X.509, dựng chuỗi chứng chỉ hay xác minh trạng thái tin cậy. iOS có thể chặn một số thư mục hệ thống.
 
 > **Tối ưu hiệu năng & Fallback:**
 > - Khi `worse_query` đã bị vá hoặc thiếu App Group nhưng `hotd0g` hoạt động, `WQAccess.m` bỏ qua bước quét toàn bộ inode chậm chạp và liệt kê trực tiếp qua `wq_hotd0g_enumerate_dir`, dùng kiểm tra `ENOENT` thư mục cha và khóa LRU `kMaxGrants` (`192`) giải phóng `gGrantLock` trước khi chạy fallback.
@@ -49,11 +71,19 @@ M7C10 tự động chọn cơ chế vượt sandbox phù hợp nhất lúc khở
 
 ## Build, Kiểm thử & Cài đặt
 
-1. Mỗi lần đẩy code lên nhánh `main`, GitHub Actions (`macos-26`) tự động chạy toàn bộ `./tests/run_all_tests.sh` (test C/ObjC, `M7CEngineTests`, đồng bộ 44 `.lproj`, policy & kiểm tra link `arm64`) và `./build.sh` để xuất bản 2 gói IPA tại [Releases](https://github.com/iOSVNNews/M7C10/releases):
-   - **`M7C10.ipa`**: dành cho **AltStore / SideStore** (giữ App Group `group.vn.iosvn.m7c10` cho `worse_query`).
-   - **`M7C10-Siri.ipa`**: đã khai báo sẵn quyền `com.apple.developer.siri` + App Group để khi ký bằng **Esign / Feather** với chứng chỉ mua có SiriKit thì app giữ được quyền này cho `hotd0g` / `blobswap`.
-2. Cài trực tiếp ra màn hình chính (không chạy lồng trong LiveContainer), hoặc ký với Bundle ID `com.apple.mobile.MobileHouseArrest` nếu chứng chỉ cho phép dùng `MobileHouseArrest`.
-3. Để `hotd0g` / `blobswap` hoạt động trên iOS 15–27.3, cần file `.mobileprovision` thực sự có `com.apple.developer.siri` (nếu thiếu sẽ báo `siri=0` và lỗi XPC `4097`), đồng thời thiết bị cần có sẵn mục trong `/private/var/mobile/Library/Mobile Documents` (ví dụ bật iCloud Drive / app Tệp) hoặc `File Provider Storage`.
+1. Mỗi lần đẩy code lên `main`, GitHub Actions chạy `./tests/run_all_tests.sh` và `./build.sh`, rồi phát hành **một IPA `M7C10.ipa`** tại [Releases](https://github.com/iOSVNNews/M7C10/releases). IPA giữ App Group `group.vn.iosvn.m7c10` cho `worse_query`.
+2. Cài trực tiếp ra Màn hình chính (không chạy lồng trong LiveContainer), hoặc ký với Bundle ID `com.apple.mobile.MobileHouseArrest` nếu profile cho phép cơ chế đó.
+
+### Ký M7C10 để `hotd0g` nhận quyền Siri
+
+`hotd0g` cần cả chữ ký ứng dụng lẫn provisioning profile cho phép entitlement `com.apple.developer.siri`. Chứng chỉ Apple miễn phí của AltStore/SideStore không cấp entitlement này. Profile có entitlement nhưng app signature không chứa nó vẫn chưa đủ; IPA phát hành mặc định chỉ khai báo App Group.
+
+1. Chuẩn bị `.p12` và `.mobileprovision` khớp nhau, đúng Bundle ID và có `com.apple.developer.siri = true`. Nếu muốn giữ `worse_query`, profile cũng cần cho phép App Group `group.vn.iosvn.m7c10`.
+2. Trong **ESign → Settings → Import certificate and provisioning profile**, nhập hai file đó.
+3. Nhập `M7C10.ipa`, chọn đúng certificate/profile, rồi trong tùy chọn **Custom Entitlements** của trình ký thêm entitlement Siri. Có thể dùng [entitlements-hotd0g.plist](entitlements-hotd0g.plist) làm mẫu nếu trình ký hỗ trợ nhập plist entitlement. Giữ Bundle ID trùng với App ID trong profile; ký rồi cài app trực tiếp.
+4. Mở Log trong M7C10. Dòng chẩn đoán cần có `siri=1`. Nếu hiện `siri=0` hoặc lỗi XPC `4097`, profile hoặc chữ ký chưa cấp entitlement Siri. Nếu ESign bạn dùng không cho sửa custom entitlements, cần trình ký có tính năng đó; chỉ chọn profile có Siri không tự thêm entitlement vào app.
+
+Để `hotd0g` / `blobswap` hoạt động, bật iCloud Drive hoặc khởi tạo **File Provider Storage** trong app Tệp. Một số thư mục khác vẫn bị iOS giới hạn.
 
 ---
 

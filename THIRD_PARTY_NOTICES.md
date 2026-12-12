@@ -10,6 +10,7 @@ M7C10 ([https://github.com/iOSVNNews/M7C10](https://github.com/iOSVNNews/M7C10),
 | blobswap (PhotosFileProvider traversal & `0x2070` mutation) | roooot (rooootdev) | https://github.com/rooootdev/blobswap | Upstream source |
 | blobswap UI & `com.apple.developer.siri` signing guide | YangJiii (YangJiiii) | https://github.com/YangJiiii/blobswap | Upstream source |
 | worse_query technique | Taj C (forcequit) | https://github.com/forcequitOS/worse_query | GPL-3.0-or-later |
+| `idevice` Apple RemotePairing library | jkcoxson | https://github.com/jkcoxson/idevice | MIT |
 | EnsWilde (AirLift tweaks, Dialer themes, MobileGestalt/Config tweaks, NeoSpring) | nguyenls3005-cell (`@neonmodder123` & `@skadz108` for NeoSpring) | https://github.com/nguyenls3005-cell/EnsWilde | GPL-3.0-or-later |
 | FilzaSlop (`InstallCoordination` path & `MobileHouseArrest` patterns) | 0xjohnnydev | https://github.com/0xjohnnydev/FilzaSlop | Upstream source |
 | FilzaJailedDS (Filza-style jailed workflow references) | 34306 | https://github.com/34306/FilzaJailedDS | Upstream source |
