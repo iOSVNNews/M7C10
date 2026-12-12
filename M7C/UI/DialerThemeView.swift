@@ -250,18 +250,31 @@ struct DialerThemeView: View {
         packages = DialerThemeLibrary.packages()
         hasInstalledTheme = DialerThemeLibrary.hasInstalledTheme
         if selectedPackageID == nil { selectedPackageID = packages.first?.id }
-        probeAccess()
+        probeAccess(autoSelect: true)
     }
 
-    private func probeAccess() {
+    private func probeAccess(autoSelect: Bool = false) {
         guard !isBusy else { return }
         isBusy = true
         let selectedTarget = target
         Task {
-            let available = await Task.detached(priority: .utility) {
-                DialerThemeLibrary.probeAccess(to: selectedTarget)
+            let result = await Task.detached(priority: .utility) { () -> (Bool, DialerCacheTarget) in
+                if DialerThemeLibrary.probeAccess(to: selectedTarget) {
+                    return (true, selectedTarget)
+                }
+                if autoSelect {
+                    for candidate in [DialerCacheTarget.telephony10, .telephony9, .telephony8] where candidate != selectedTarget {
+                        if DialerThemeLibrary.probeAccess(to: candidate) {
+                            return (true, candidate)
+                        }
+                    }
+                }
+                return (false, selectedTarget)
             }.value
-            accessAvailable = available
+            if result.1 != target {
+                target = result.1
+            }
+            accessAvailable = result.0
             isBusy = false
         }
     }

@@ -3622,6 +3622,19 @@ static NSString *wq_sqlite_set_key(NSString *path)
     WQItem *item = _items[(NSUInteger)indexPath.row];
     UIViewController *next;
     if (item.unreadable) {
+        if ((item.uid == (uid_t)-2 || (item.mode & 07777) == 0) && wq_grant(item.path)) {
+            struct stat refreshed;
+            if (lstat(item.path.fileSystemRepresentation, &refreshed) == 0 && wq_stat_readable(&refreshed)) {
+                item.isLink = S_ISLNK(refreshed.st_mode);
+                item.isDir = S_ISDIR(refreshed.st_mode);
+                item.isRegular = S_ISREG(refreshed.st_mode);
+                item.mode = refreshed.st_mode;
+                item.uid = refreshed.st_uid;
+                item.unreadable = NO;
+            }
+        }
+    }
+    if (item.unreadable) {
         NSString *owner = item.uid == 0 ? @"root" : [NSString stringWithFormat:@"uid %u", item.uid];
         wq_alert(self, WQLocalized(@"No access"),
                  WQLocalizedFormat(@"This item belongs to %@ (mode %o). WQ Files runs as mobile (uid %d) and can't open it; no app without root can.",

@@ -626,7 +626,7 @@ static BOOL wq_grant_opens(NSString *path)
 {
     int fd = open(path.fileSystemRepresentation, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
     if (fd >= 0) { close(fd); return YES; }
-    return errno != EPERM;
+    return errno != EPERM && errno != ENOENT;
 }
 
 static BOOL wq_grant_unchecked(NSString *path);
@@ -665,22 +665,29 @@ static BOOL wq_grant_unchecked(NSString *path)
         [gGrants removeObjectForKey:oldest];
         [gGrantOrder removeObjectAtIndex:0];
     }
+    static NSMutableSet<NSString *> *gWQEpermFailed;
     struct stat st;
-    if (lstat(key.fileSystemRepresentation, &st) != 0) {
+    BOOL targetLstatFailed = lstat(key.fileSystemRepresentation, &st) != 0;
+    if (targetLstatFailed) {
         int lerr = errno;
-        if (lerr == EPERM || lerr == EACCES || lerr == ENOENT) {
-            [gGrantLock unlock];
-            BOOL ok = wq_try_fallback_grants_unlocked(key);
-            [gGrantLock lock];
-            if (ok) {
-                gGrants[key] = @(-1000);
-                [gGrantOrder addObject:key];
+        BOOL canTryWorseQueryOnEperm = !wq_access_worse_query_unavailable()
+            && (lerr == EPERM || lerr == EACCES)
+            && !(gWQEpermFailed && [gWQEpermFailed containsObject:key]);
+        if (!canTryWorseQueryOnEperm) {
+            if (lerr == EPERM || lerr == EACCES || lerr == ENOENT) {
                 [gGrantLock unlock];
-                return YES;
+                BOOL ok = wq_try_fallback_grants_unlocked(key);
+                [gGrantLock lock];
+                if (ok) {
+                    gGrants[key] = @(-1000);
+                    [gGrantOrder addObject:key];
+                    [gGrantLock unlock];
+                    return YES;
+                }
             }
+            [gGrantLock unlock];
+            return NO;  // worse_query needs an existing or EPERM-reachable target
         }
-        [gGrantLock unlock];
-        return NO;  // worse_query needs an existing target
     }
     if (wq_access_worse_query_unavailable()) {
         [gGrantLock unlock];
@@ -747,10 +754,16 @@ static BOOL wq_grant_unchecked(NSString *path)
             wq_log(@"grant: the %@ query flags work on this device", usedAlt ? @"alternative" : @"standard");
     }
     if (handle >= 0) {  // failures are retried next time
+        if (gWQEpermFailed) [gWQEpermFailed removeObject:key];
         gGrants[key] = @(handle);
         [gGrantOrder addObject:key];
         [gGrantLock unlock];
         return YES;
+    }
+    if (targetLstatFailed) {
+        if (!gWQEpermFailed) gWQEpermFailed = [NSMutableSet new];
+        if (gWQEpermFailed.count >= 1024) [gWQEpermFailed removeAllObjects];
+        [gWQEpermFailed addObject:key];
     }
     [gGrantLock unlock];
     if (wq_try_fallback_grants_unlocked(key)) {
