@@ -242,6 +242,7 @@ static BOOL wq_hd_resolve_bookmark(NSData *bm, NSString **outURL, NSData **outSc
     __block NSData *promiseScope = nil;
     __block NSData *originalScope = nil;
     __block NSError *resolveError = nil;
+    __block NSString *kvcError = nil;
 
     id callProxy = [conn remoteObjectProxyWithErrorHandler:^(NSError *err) {
         resolveError = err;
@@ -256,7 +257,7 @@ static BOOL wq_hd_resolve_bookmark(NSData *bm, NSString **outURL, NSData **outSc
                 id origWrapper = [wrapper valueForKey:@"originalDocumentURLWrapper"];
                 originalScope = [origWrapper valueForKey:@"scope"];
             } @catch (NSException *ex) {
-                if (outError) *outError = ex.reason;
+                kvcError = ex.reason;
             }
         }
         if (error) resolveError = error;
@@ -269,9 +270,11 @@ static BOOL wq_hd_resolve_bookmark(NSData *bm, NSString **outURL, NSData **outSc
     if (promiseScope.length) (void)wq_hd_consume_scope(promiseScope);
     if (originalScope.length) (void)wq_hd_consume_scope(originalScope);
     if (!scope.length && outError && !(*outError).length) {
-        *outError = resolveError
-            ? [NSString stringWithFormat:@"%@ %ld", resolveError.domain, (long)resolveError.code]
-            : @"empty scope token";
+        *outError = kvcError.length
+            ? kvcError
+            : (resolveError
+                ? [NSString stringWithFormat:@"%@ %ld", resolveError.domain, (long)resolveError.code]
+                : @"empty scope token");
     }
     if (outURL) *outURL = resolved;
     if (outScope) *outScope = scope;
