@@ -247,7 +247,6 @@ static NSData *_Nullable wq_bm_record_for_key(NSData *bm, uint32_t targetKey, ui
 }
 
 static void wq_bm_append_u32(NSMutableData *m, uint32_t v) { [m appendBytes:&v length:4]; }
-static void wq_bm_append_u64(NSMutableData *m, uint64_t v) { [m appendBytes:&v length:8]; }
 
 static void wq_bm_pad4(NSMutableData *m)
 {
