@@ -3148,6 +3148,21 @@ static NSString *wq_sqlite_set_key(NSString *path)
         NSString *error = nil;
         NSArray *names = wq_list(path, &error);
         NSArray *childPaths = nil;
+        if (!names && ([path isEqualToString:@"/private/var/mobile"] || [path isEqualToString:@"/var/mobile"]) && !cancellation.isCancelled) {
+            NSMutableArray<NSString *> *reachable = [NSMutableArray new];
+            for (NSString *sub in @[@"Containers", @"Library", @"Media", @"Documents", @"Downloads", @"Music", @"Preferences", @"tmp"]) {
+                if (cancellation.isCancelled) break;
+                NSString *child = [@"/private/var/mobile" stringByAppendingPathComponent:sub];
+                if (wq_list(child, NULL) != nil) {
+                    [reachable addObject:sub];
+                }
+            }
+            if (reachable.count) {
+                names = reachable;
+                error = nil;
+                wq_log(@"mobile home: parent opendir refused, showing %lu accessible roots", (unsigned long)reachable.count);
+            }
+        }
         // App bundles: the app database knows every installed app's bundle
         // container, so no scan is needed when the folder can't be listed.
         BOOL bundleRoot = [path isEqualToString:@"/private/var/containers/Bundle/Application"] ||
@@ -3499,8 +3514,14 @@ static NSString *wq_sqlite_set_key(NSString *path)
     if (_error) {
         c.text = WQLocalizedNullable(@"Cannot open this folder");
         BOOL container = [_path containsString:@"/Containers/"] || [_path containsString:@"/SystemGroup/"];
+        BOOL mobileScope = [_path isEqualToString:@"/private/var/mobile"]
+            || [_path hasPrefix:@"/private/var/mobile/"]
+            || [_path isEqualToString:@"/var/mobile"]
+            || [_path hasPrefix:@"/var/mobile/"];
         c.secondaryText = container ? _error
-            : WQLocalizedFormat(@"%@\n\nThis method only opens containers. Use App Data, App Groups, Extension Data, Internal Daemons or System Groups for the folders inside /private/var.", _error);
+            : mobileScope
+                ? [NSString stringWithFormat:@"%@\n\nhotd0g: %@", _error, wq_hotd0g_status_summary()]
+                : WQLocalizedFormat(@"%@\n\nThis method only opens containers. Use App Data, App Groups, Extension Data, Internal Daemons or System Groups for the folders inside /private/var.", _error);
         c.secondaryTextProperties.numberOfLines = 0;
         c.image = [UIImage systemImageNamed:@"exclamationmark.triangle"];
         cell.contentConfiguration = c;
@@ -6862,10 +6883,11 @@ static NSString *m7c_tool_title(NSString *key)
     }
     _statusLabel.textColor = tint;
     _statusPill.backgroundColor = [tint colorWithAlphaComponent:0.13];
+    BOOL hotd0gOK = wq_hotd0g_cached_available();
     NSString *accessDesc = _appGroupName.length
-        ? _appGroupName
+        ? (hotd0gOK ? [NSString stringWithFormat:@"%@ + hotd0g", _appGroupName] : _appGroupName)
         : (wq_mcm_is_mobile_house_arrest() ? @"MobileHouseArrest"
-            : (wq_hotd0g_cached_available() ? @"hotd0g (iOS 27.3 RC)" : WQLocalizedNullable(@"No App Group")));
+            : (hotd0gOK ? @"hotd0g (iOS 27.3 RC)" : WQLocalizedNullable(@"No App Group")));
     _heroSubtitle.text = [NSString stringWithFormat:@"%@\n%@", wq_device_line(), accessDesc];
     _quickButton.enabled = !_checkingAccess;
     UIButtonConfiguration *cfg = _quickButton.configuration;

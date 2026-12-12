@@ -17,6 +17,8 @@ NS_ASSUME_NONNULL_BEGIN
 BOOL wq_hotd0g_is_available(void);
 // Lock-free cached availability for UI/main-thread callers (never blocks).
 BOOL wq_hotd0g_cached_available(void);
+// Human-readable diagnostic string describing hotd0g connection / carrier / probe state.
+NSString *wq_hotd0g_status_summary(void);
 BOOL wq_hotd0g_grant_path(NSString *path);
 NSArray<NSString *> *_Nullable wq_hotd0g_enumerate_dir(NSString *basePath);
 NSString *_Nullable wq_hotd0g_app_data_container(NSString *bundleID);

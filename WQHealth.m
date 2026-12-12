@@ -5,6 +5,7 @@
 
 #import "WQHealth.h"
 #import "WQAccess.h"
+#import "WQHotd0gBridge.h"
 #import "WQAppsSupport.h"
 #import "WQLaunchServices.h"
 #import "WQLocalization.h"
@@ -92,6 +93,7 @@ NSArray<WQHealthCheck *> *wq_health_run(void (^stage)(NSString *))
     NSString *group = wq_app_group();
     BOOL hasMHA = wq_has_mobile_house_arrest();
     BOOL hasHotd0g = wq_has_hotd0g();
+    wq_log(@"health: hotd0g -> %@", wq_hotd0g_status_summary());
     if (hasMHA && !group) {
         [checks addObject:wq_check(@"App Group", WQHealthOK, @"MobileHouseArrest (ContainerManager)")];
     } else if (hasHotd0g && (!group || patched)) {
