@@ -28,6 +28,10 @@
 
 extern int64_t sandbox_extension_consume(const char *token);
 
+typedef struct __SecTask *WQHDTaskRef;
+extern WQHDTaskRef SecTaskCreateFromSelf(CFAllocatorRef allocator);
+extern CFTypeRef SecTaskCopyValueForEntitlement(WQHDTaskRef task, CFStringRef entitlement, CFErrorRef *error);
+
 @interface NSXPCConnection (WQHotd0g)
 - (instancetype)initWithMachServiceName:(NSString *)name options:(NSUInteger)options;
 - (void)setRemoteObjectInterface:(id)remoteInterface;
@@ -133,6 +137,18 @@ static int wq_hd_mach_lookup_status(const char *service)
     if (!fn) return -1;
     // SANDBOX_FILTER_GLOBAL_NAME = 2 (no extra flags so Darwin never returns EINVAL)
     return fn(getpid(), "mach-lookup", 2, service);
+}
+
+static BOOL wq_hd_bool_entitlement(CFStringRef key)
+{
+    WQHDTaskRef task = SecTaskCreateFromSelf(kCFAllocatorDefault);
+    if (!task) return NO;
+    CFTypeRef val = SecTaskCopyValueForEntitlement(task, key, NULL);
+    CFRelease(task);
+    if (!val) return NO;
+    BOOL ok = (CFGetTypeID(val) == CFBooleanGetTypeID()) && CFBooleanGetValue((CFBooleanRef)val);
+    CFRelease(val);
+    return ok;
 }
 
 static BOOL wq_hd_probe_connection(BOOL useLocalProtocol,
@@ -265,9 +281,12 @@ static BOOL wq_hd_connect(NSString *_Nullable *outError)
 
     if (!ok) {
         BOOL hasProto = NSProtocolFromString(@"VCVoiceShortcutManagerXPCInterface") != nil;
-        NSString *siriHint = (code == 4097) ? @"; needs com.apple.developer.siri cert" : @"";
-        NSString *msg = [NSString stringWithFormat:@"%@ [sb=%d proto=%d%@]", err ?: @"VoiceShortcuts XPC failed", machCheck, hasProto ? 1 : 0, siriHint];
-        wq_log(@"hotd0g: VoiceShortcuts XPC %@", msg);
+        BOOL hasSiri = wq_hd_bool_entitlement(CFSTR("com.apple.developer.siri"));
+        BOOL hasDev = wq_hd_bool_entitlement(CFSTR("get-task-allow"));
+        NSString *siriHint = (code == 4097 && !hasSiri && !hasDev) ? @"; missing com.apple.developer.siri entitlement" : @"";
+        NSString *msg = [NSString stringWithFormat:@"%@ [sb=%d siri=%d dev=%d proto=%d%@]",
+                         err ?: @"VoiceShortcuts XPC failed", machCheck, hasSiri ? 1 : 0, hasDev ? 1 : 0, hasProto ? 1 : 0, siriHint];
+        wq_log(@"hotd0g: VoiceShortcuts XPC %@ (bundle=%@)", msg, NSBundle.mainBundle.bundleIdentifier ?: @"?");
         if (outError) *outError = msg;
         wq_hd_set_status([@"connect failed: " stringByAppendingString:msg]);
         return NO;

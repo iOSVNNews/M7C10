@@ -49,9 +49,11 @@ M7C10 tự động chọn cơ chế vượt sandbox phù hợp nhất lúc khở
 
 ## Build, Kiểm thử & Cài đặt
 
-1. Mỗi lần đẩy code lên nhánh `main`, GitHub Actions (`macos-26`) tự động chạy toàn bộ `./tests/run_all_tests.sh` (test C/ObjC, `M7CEngineTests`, đồng bộ 44 `.lproj`, policy & kiểm tra link `arm64`) và `./build.sh` để xuất bản `M7C10.ipa` tại [Releases](https://github.com/iOSVNNews/M7C10/releases).
-2. Cài đặt bằng **AltStore** hoặc **SideStore** (giữ App Group `group.vn.iosvn.m7c10` cho `worse_query`), hoặc ký với Bundle ID `com.apple.mobile.MobileHouseArrest` để dùng `MobileHouseArrest`.
-3. Để `hotd0g` / `blobswap` hoạt động trên iOS 15–27.3, cần ký IPA bằng chứng chỉ trả phí/Esign/Xcode có quyền `com.apple.developer.siri` (tài khoản Apple miễn phí qua AltStore/SideStore thiếu quyền này nên sẽ gặp lỗi XPC `4097`), đồng thời thiết bị cần có sẵn mục trong `/private/var/mobile/Library/Mobile Documents` (ví dụ bật iCloud Drive / app Tệp) hoặc `File Provider Storage`.
+1. Mỗi lần đẩy code lên nhánh `main`, GitHub Actions (`macos-26`) tự động chạy toàn bộ `./tests/run_all_tests.sh` (test C/ObjC, `M7CEngineTests`, đồng bộ 44 `.lproj`, policy & kiểm tra link `arm64`) và `./build.sh` để xuất bản 2 gói IPA tại [Releases](https://github.com/iOSVNNews/M7C10/releases):
+   - **`M7C10.ipa`**: dành cho **AltStore / SideStore** (giữ App Group `group.vn.iosvn.m7c10` cho `worse_query`).
+   - **`M7C10-Siri.ipa`**: đã khai báo sẵn quyền `com.apple.developer.siri` + App Group để khi ký bằng **Esign / Feather** với chứng chỉ mua có SiriKit thì app giữ được quyền này cho `hotd0g` / `blobswap`.
+2. Cài trực tiếp ra màn hình chính (không chạy lồng trong LiveContainer), hoặc ký với Bundle ID `com.apple.mobile.MobileHouseArrest` nếu chứng chỉ cho phép dùng `MobileHouseArrest`.
+3. Để `hotd0g` / `blobswap` hoạt động trên iOS 15–27.3, cần file `.mobileprovision` thực sự có `com.apple.developer.siri` (nếu thiếu sẽ báo `siri=0` và lỗi XPC `4097`), đồng thời thiết bị cần có sẵn mục trong `/private/var/mobile/Library/Mobile Documents` (ví dụ bật iCloud Drive / app Tệp) hoặc `File Provider Storage`.
 
 ---
 

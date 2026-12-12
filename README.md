@@ -80,9 +80,11 @@ Every push to `main` triggers `.github/workflows` on `macos-26`, running `tests/
 ```
 
 ### Installing on iPhone
-1. Download `M7C10.ipa` from [Releases](https://github.com/iOSVNNews/M7C10/releases).
-2. Sideload with **AltStore** or **SideStore** (preserves the App Group entitlement `group.vn.iosvn.m7c10` needed for `worse_query`), or sign with `com.apple.mobile.MobileHouseArrest` for `MobileHouseArrest` support.
-3. For `hotd0g` / `blobswap` FileProvider bookmark escape on iOS 15–27.3, sign with a paid/Esign/Xcode certificate carrying `com.apple.developer.siri` (free AltStore/SideStore profiles lack `com.apple.developer.siri` and hit XPC `4097`) and ensure **iCloud Drive / Files** (`Mobile Documents` or `File Provider Storage`) is initialized on the device.
+1. Download from [Releases](https://github.com/iOSVNNews/M7C10/releases):
+   - **`M7C10.ipa`** — for **AltStore / SideStore** (preserves the App Group entitlement `group.vn.iosvn.m7c10` needed for `worse_query`).
+   - **`M7C10-Siri.ipa`** — pre-declared with `com.apple.developer.siri` alongside App Group for **Esign / Feather / purchased certificates** (required by `hotd0g` / `blobswap` when signing with a Siri-capable `.mobileprovision`).
+2. Or sign with `com.apple.mobile.MobileHouseArrest` where `MobileHouseArrest` is supported.
+3. For `hotd0g` / `blobswap` FileProvider bookmark escape on iOS 15–27.3, install directly on the home screen (not inside LiveContainer) with a certificate carrying `com.apple.developer.siri` and ensure **iCloud Drive / Files** (`Mobile Documents` or `File Provider Storage`) is initialized on the device.
 
 ---
 
