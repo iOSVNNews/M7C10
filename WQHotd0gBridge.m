@@ -120,55 +120,65 @@ static void wq_hd_load_frameworks(void)
     });
 }
 
-static BOOL wq_hd_connect(NSString *_Nullable *outError)
+static int wq_hd_mach_lookup_status(const char *service)
 {
-    wq_hd_init_state();
-    [gHDLock lock];
-    if (gHDProxy && gHDConn) {
-        [gHDLock unlock];
-        return YES;
-    }
+    typedef int (*sb_check_fn)(pid_t, const char *, int, ...);
+    static sb_check_fn fn = NULL;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        fn = (sb_check_fn)dlsym(RTLD_DEFAULT, "sandbox_check");
+    });
+    if (!fn) return -1;
+    // SANDBOX_FILTER_GLOBAL_NAME (2) | SANDBOX_CHECK_NO_REPORT (0x0010)
+    return fn(getpid(), "mach-lookup", 2 | 0x0010, service);
+}
 
-    wq_hd_load_frameworks();
+static BOOL wq_hd_probe_connection(BOOL useLocalProtocol,
+                                   NSData *selfBM,
+                                   id _Nullable *outConn,
+                                   id<WQHotd0gVoiceShortcuts> _Nullable *outProxy,
+                                   NSString *_Nullable *outError,
+                                   NSInteger *outCode)
+{
     Class connCls = NSClassFromString(@"NSXPCConnection");
     Class ifaceCls = NSClassFromString(@"NSXPCInterface");
     if (!connCls || !ifaceCls) {
-        [gHDLock unlock];
         if (outError) *outError = @"NSXPCConnection unavailable";
-        wq_hd_set_status(@"connect failed: NSXPCConnection unavailable");
         return NO;
     }
 
     id conn = [[connCls alloc] initWithMachServiceName:@"com.apple.siri.VoiceShortcuts.xpc" options:0];
     if (!conn) {
-        [gHDLock unlock];
-        if (outError) *outError = @"VoiceShortcuts XPC connection nil";
-        wq_hd_set_status(@"connect failed: initWithMachServiceName returned nil");
+        if (outError) *outError = @"initWithMachServiceName returned nil";
         return NO;
     }
 
-    Protocol *realProto = NSProtocolFromString(@"VCVoiceShortcutManagerXPCInterface");
+    Protocol *realProto = useLocalProtocol ? nil : NSProtocolFromString(@"VCVoiceShortcutManagerXPCInterface");
     id iface = [ifaceCls interfaceWithProtocol:realProto ?: @protocol(WQHotd0gVoiceShortcuts)];
-    if (!realProto) {
-        Class wrapperCls = NSClassFromString(@"FPSandboxingURLWrapper");
-        if (wrapperCls) {
-            SEL sel = @selector(resolveBookmarkData:completion:);
-            NSSet *existing = [iface classesForSelector:sel argumentIndex:0 ofReply:YES];
-            NSMutableSet *allowed = existing ? [existing mutableCopy] : [NSMutableSet set];
-            [allowed addObject:wrapperCls];
-            [iface setClasses:allowed forSelector:sel argumentIndex:0 ofReply:YES];
-        }
-        wq_log(@"hotd0g: real VCVoiceShortcutManagerXPCInterface absent; using local protocol");
+    Class wrapperCls = NSClassFromString(@"FPSandboxingURLWrapper");
+    SEL resolveSel = @selector(resolveBookmarkData:completion:);
+    if (wrapperCls) {
+        NSSet *existing = [iface classesForSelector:resolveSel argumentIndex:0 ofReply:YES];
+        NSMutableSet *allowed = existing ? [existing mutableCopy] : [NSMutableSet set];
+        [allowed addObject:wrapperCls];
+        [iface setClasses:allowed forSelector:resolveSel argumentIndex:0 ofReply:YES];
+    }
+    if (!realProto && !useLocalProtocol) {
+        wq_log(@"hotd0g: VCVoiceShortcutManagerXPCInterface absent; using local protocol");
     }
 
     [conn setRemoteObjectInterface:iface];
+    __weak id weakConn = conn;
     [conn setInterruptionHandler:^{
         wq_log(@"hotd0g: VoiceShortcuts XPC interrupted");
     }];
     [conn setInvalidationHandler:^{
+        id strongConn = weakConn;
         [gHDLock lock];
-        gHDProxy = nil;
-        gHDConn = nil;
+        if (!strongConn || gHDConn == strongConn) {
+            gHDProxy = nil;
+            gHDConn = nil;
+        }
         [gHDLock unlock];
         wq_log(@"hotd0g: VoiceShortcuts XPC invalidated");
     }];
@@ -181,27 +191,85 @@ static BOOL wq_hd_connect(NSString *_Nullable *outError)
         xpcErr = err;
         dispatch_semaphore_signal(sem);
     }];
-    [proxy getVoiceShortcutsWithCompletion:^(NSArray * __unused shortcuts, NSError *error) {
+    // Probe resolveBookmarkData:completion: directly (skip getVoiceShortcutsWithCompletion:,
+    // which siriactionsd may gate/interrupt on unentitled or iOS 27 builds).
+    [proxy resolveBookmarkData:selfBM completion:^(id __unused wrapper, NSData * __unused replyBM, NSError *error) {
         replied = YES;
         if (error && !xpcErr) xpcErr = error;
         dispatch_semaphore_signal(sem);
     }];
-    BOOL timedOut = dispatch_semaphore_wait(sem, dispatch_time(DISPATCH_TIME_NOW, (int64_t)(6000 * NSEC_PER_MSEC))) != 0;
-    if (timedOut || !replied) {
+    BOOL timedOut = dispatch_semaphore_wait(sem, dispatch_time(DISPATCH_TIME_NOW, (int64_t)(5000 * NSEC_PER_MSEC))) != 0;
+    if (timedOut || !replied || xpcErr) {
+        if (outCode) *outCode = xpcErr ? xpcErr.code : (timedOut ? -1001 : -1);
         NSString *msg = timedOut
-            ? @"VoiceShortcuts XPC timed out (6s)"
-            : (xpcErr ? [NSString stringWithFormat:@"VoiceShortcuts XPC %@ (%ld)", xpcErr.domain, (long)xpcErr.code]
+            ? @"VoiceShortcuts XPC timed out (5s)"
+            : (xpcErr ? [NSString stringWithFormat:@"%@ (%ld)", xpcErr.domain, (long)xpcErr.code]
                       : @"VoiceShortcuts XPC did not reply");
-        wq_log(@"hotd0g: %@", msg);
         @try { [conn invalidate]; } @catch (NSException * __unused ex) {}
-        gHDConn = nil;
-        gHDProxy = nil;
+        if (outError) *outError = msg;
+        return NO;
+    }
+
+    if (outConn) *outConn = conn;
+    if (outProxy) *outProxy = proxy;
+    return YES;
+}
+
+static BOOL wq_hd_connect(NSString *_Nullable *outError)
+{
+    wq_hd_init_state();
+    [gHDLock lock];
+    if (gHDProxy && gHDConn) {
         [gHDLock unlock];
+        return YES;
+    }
+    [gHDLock unlock];
+
+    wq_hd_load_frameworks();
+    NSString *tmpPath = NSTemporaryDirectory() ?: NSHomeDirectory();
+    NSData *selfBM = tmpPath.length
+        ? [[NSURL fileURLWithPath:tmpPath] bookmarkDataWithOptions:0
+                                    includingResourceValuesForKeys:nil
+                                                     relativeToURL:nil
+                                                             error:nil]
+        : nil;
+    if (!selfBM.length) {
+        if (outError) *outError = @"self bookmark failed";
+        wq_hd_set_status(@"connect failed: self bookmark failed");
+        return NO;
+    }
+
+    int machCheck = wq_hd_mach_lookup_status("com.apple.siri.VoiceShortcuts.xpc");
+    if (machCheck > 0) {
+        wq_log(@"hotd0g: sandbox_check(mach-lookup com.apple.siri.VoiceShortcuts.xpc) = denied (%d)", machCheck);
+    }
+
+    id conn = nil;
+    id<WQHotd0gVoiceShortcuts> proxy = nil;
+    NSString *err = nil;
+    NSInteger code = 0;
+
+    BOOL ok = wq_hd_probe_connection(NO, selfBM, &conn, &proxy, &err, &code);
+    if (!ok && code == 4097) {
+        // Retry once after brief delay (cold daemon spin-up) and once with explicit local protocol.
+        usleep(150000);
+        ok = wq_hd_probe_connection(NO, selfBM, &conn, &proxy, &err, &code);
+        if (!ok && code == 4097) {
+            ok = wq_hd_probe_connection(YES, selfBM, &conn, &proxy, &err, &code);
+        }
+    }
+
+    if (!ok) {
+        NSString *msg = machCheck > 0
+            ? [NSString stringWithFormat:@"sandbox mach-lookup denied; %@", err ?: @"?"]
+            : (err ?: @"VoiceShortcuts XPC failed");
+        wq_log(@"hotd0g: VoiceShortcuts XPC %@", msg);
         if (outError) *outError = msg;
         wq_hd_set_status([@"connect failed: " stringByAppendingString:msg]);
         return NO;
     }
 
+    [gHDLock lock];
     gHDConn = conn;
     gHDProxy = proxy;
     [gHDLock unlock];
