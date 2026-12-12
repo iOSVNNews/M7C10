@@ -364,24 +364,28 @@ final class AirliftTransportManager: @unchecked Sendable {
             m7c_log("airlift: invalid pairing format (\(sourceURL.lastPathComponent), \(data.count) B)")
             throw AirliftServiceError.invalidPairingFile(AppLanguage.current.text("m7c.airlift.err.pairing_plist"))
         }
-        let hasIdentity = plist["HostCertificate"] != nil
-            || plist["HostPrivateKey"] != nil
-            || plist["RootCertificate"] != nil
-            || plist["RootPrivateKey"] != nil
-            || plist["DeviceCertificate"] != nil
-            || plist["HostID"] != nil
-            || plist["SystemBUID"] != nil
-            || plist["UDID"] != nil
-            || plist["EscrowBag"] != nil
+        let identityKeys: Set<String> = [
+            // Classic lockdown / usbmuxd pairing keys
+            "HostCertificate", "HostPrivateKey", "RootCertificate", "RootPrivateKey",
+            "DeviceCertificate", "HostID", "SystemBUID", "UDID", "UniqueDeviceID", "EscrowBag",
+            // RemotePairing / RPPairing (StikDebug / AirLift FFI) keys
+            "public_key", "private_key", "identifier", "alt_irk", "remote_unlock_host_key",
+            "host_certificate", "host_private_key", "root_certificate", "host_id", "udid",
+        ]
+        let lowerKeys = Set(plist.keys.map { $0.lowercased() })
+        let hasIdentity = identityKeys.contains { lowerKeys.contains($0.lowercased()) }
         guard hasIdentity else {
-            throw AirliftServiceError.invalidPairingFile(AppLanguage.current.text("m7c.airlift.err.pairing_fields"))
+            let foundKeys = plist.keys.sorted().joined(separator: ", ")
+            throw AirliftServiceError.invalidPairingFile(
+                "\(AppLanguage.current.text("m7c.airlift.err.pairing_fields")) [\(foundKeys)]"
+            )
         }
 
         let normalizedData = (try? PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)) ?? data
         let dir = managedPairingURL.deletingLastPathComponent()
         try fileManager.createDirectory(at: dir, withIntermediateDirectories: true)
         try normalizedData.write(to: managedPairingURL, options: .atomic)
-        m7c_log("airlift: imported pairing (\(sourceURL.lastPathComponent), \(normalizedData.count) B)")
+        m7c_log("airlift: imported pairing (\(sourceURL.lastPathComponent), \(normalizedData.count) B, keys=\(plist.keys.sorted().joined(separator: ",")))")
         return Self.metadata(from: plist, fileURL: managedPairingURL)
     }
 
@@ -411,15 +415,23 @@ final class AirliftTransportManager: @unchecked Sendable {
     }
 
     private static func metadata(from dict: [String: Any], fileURL: URL) -> AirliftPairingMetadata {
-        let hasCert = (dict["HostCertificate"] as? Data)?.isEmpty == false
+        let isRPPairing = (dict["public_key"] as? Data)?.isEmpty == false
+            || (dict["private_key"] as? Data)?.isEmpty == false
+            || (dict["alt_irk"] as? Data)?.isEmpty == false
+        let hasCert = isRPPairing
+            || (dict["HostCertificate"] as? Data)?.isEmpty == false
             || (dict["RootCertificate"] as? Data)?.isEmpty == false
             || (dict["HostCertificate"] as? String)?.isEmpty == false
             || (dict["RootCertificate"] as? String)?.isEmpty == false
         return AirliftPairingMetadata(
             fileURL: fileURL,
-            udid: (dict["UDID"] as? String) ?? (dict["UniqueDeviceID"] as? String),
-            hostID: dict["HostID"] as? String,
-            systemBUID: dict["SystemBUID"] as? String,
+            udid: (dict["UDID"] as? String)
+                ?? (dict["UniqueDeviceID"] as? String)
+                ?? (dict["udid"] as? String),
+            hostID: (dict["HostID"] as? String)
+                ?? (dict["identifier"] as? String)
+                ?? (dict["host_id"] as? String),
+            systemBUID: (dict["SystemBUID"] as? String) ?? (dict["system_buid"] as? String),
             hasHostCertificate: hasCert
         )
     }
@@ -453,10 +465,13 @@ final class AirliftTransportManager: @unchecked Sendable {
     }
 
     private static func unwrapPairingRecord(_ dict: [String: Any]) -> [String: Any] {
-        for key in ["PairRecord", "PairingRecord", "pairing", "record"] {
+        for key in ["PairRecord", "pair_record", "PairingRecord", "pairing_record", "pairing", "PairingFile", "pairing_file", "record"] {
             if let nested = dict[key] as? [String: Any] {
                 return nested
             }
+        }
+        if dict.count == 1, let onlyNested = dict.values.first as? [String: Any] {
+            return onlyNested
         }
         return dict
     }
@@ -467,6 +482,7 @@ final class AirliftTransportManager: @unchecked Sendable {
             "HostCertificate", "HostPrivateKey",
             "RootCertificate", "RootPrivateKey",
             "DeviceCertificate", "EscrowBag",
+            "public_key", "private_key", "alt_irk", "remote_unlock_host_key",
         ]
         for key in dataKeys {
             guard let str = dict[key] as? String else { continue }
