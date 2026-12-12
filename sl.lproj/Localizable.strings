@@ -1303,3 +1303,6 @@
 "Drop files here or use Upload Files. A file with the same name is replaced; the old one is kept in File Backups on the device." = "Spustite datoteke sem ali uporabite »Naloži datoteke«. Datoteka z enakim imenom se zamenja; stara ostane v »Varnostne kopije datotek« v napravi.";
 "Allow Uploads: the browser can add files to this folder and its subfolders. Replace Existing Files is on: an upload replaces the file with the same name, and the old file is kept in File Backups. Folders are never replaced, and nothing is deleted." = "Dovoli nalaganje: brskalnik lahko dodaja datoteke v to mapo in njene podmape. »Zamenjaj obstoječe datoteke« je vklopljeno: naložena datoteka zamenja datoteko z enakim imenom, stara pa ostane v »Varnostne kopije datotek«. Mape se nikoli ne zamenjajo in nič se ne izbriše.";
 "VPN Data" = "VPN Data";
+"Mobile Home" = "Mobile Home";
+"Media" = "Media";
+"Mobile Library" = "Mobile Library";

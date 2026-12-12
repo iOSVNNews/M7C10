@@ -1299,3 +1299,6 @@
 "Drop files here or use Upload Files. A file with the same name is replaced; the old one is kept in File Backups on the device." = "Trascina qui i file o usa «Carica file». Un file con lo stesso nome viene sostituito; quello vecchio resta in «Backup file» sul dispositivo.";
 "Allow Uploads: the browser can add files to this folder and its subfolders. Replace Existing Files is on: an upload replaces the file with the same name, and the old file is kept in File Backups. Folders are never replaced, and nothing is deleted." = "Consenti caricamenti: il browser può aggiungere file a questa cartella e alle sue sottocartelle. «Sostituisci file esistenti» è attivo: un caricamento sostituisce il file con lo stesso nome e quello vecchio resta in «Backup file». Le cartelle non vengono mai sostituite e non viene eliminato nulla.";
 "VPN Data" = "VPN Data";
+"Mobile Home" = "Mobile Home";
+"Media" = "Media";
+"Mobile Library" = "Mobile Library";

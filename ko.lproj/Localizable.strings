@@ -1303,3 +1303,6 @@
 "Drop files here or use Upload Files. A file with the same name is replaced; the old one is kept in File Backups on the device." = "여기에 파일을 놓거나 ‘파일 업로드’을(를) 사용하십시오. 같은 이름의 파일은 대치되며, 이전 파일은 기기의 ‘파일 백업’에 보관됩니다.";
 "Allow Uploads: the browser can add files to this folder and its subfolders. Replace Existing Files is on: an upload replaces the file with the same name, and the old file is kept in File Backups. Folders are never replaced, and nothing is deleted." = "업로드 허용: 브라우저가 이 폴더와 하위 폴더에 파일을 추가할 수 있습니다. ‘기존 파일 대치’이(가) 켜져 있습니다: 업로드한 파일이 같은 이름의 파일을 대치하고, 이전 파일은 ‘파일 백업’에 보관됩니다. 폴더는 대치되지 않으며 아무것도 삭제되지 않습니다.";
 "VPN Data" = "VPN Data";
+"Mobile Home" = "Mobile Home";
+"Media" = "Media";
+"Mobile Library" = "Mobile Library";

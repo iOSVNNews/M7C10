@@ -1303,3 +1303,6 @@
 "Drop files here or use Upload Files. A file with the same name is replaced; the old one is kept in File Backups on the device." = "Upuść tu pliki lub użyj „Prześlij pliki”. Plik o tej samej nazwie zostanie zastąpiony; stary zostaje w „Kopie zapasowe plików” na urządzeniu.";
 "Allow Uploads: the browser can add files to this folder and its subfolders. Replace Existing Files is on: an upload replaces the file with the same name, and the old file is kept in File Backups. Folders are never replaced, and nothing is deleted." = "Zezwalaj na przesyłanie: przeglądarka może dodawać pliki do tego folderu i jego podfolderów. „Zastępuj istniejące pliki” jest włączone: przesłany plik zastępuje plik o tej samej nazwie, a stary zostaje w „Kopie zapasowe plików”. Foldery nigdy nie są zastępowane i nic nie jest usuwane.";
 "VPN Data" = "VPN Data";
+"Mobile Home" = "Mobile Home";
+"Media" = "Media";
+"Mobile Library" = "Mobile Library";

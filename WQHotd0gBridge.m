@@ -449,7 +449,9 @@ static BOOL wq_hd_try_photos_route(NSString *canonical)
     NSString *containersRoot = @"/private/var/mobile/Containers";
     NSString *item = nil;
 
-    if ([canonical isEqualToString:mediaRoot]) {
+    if ([canonical isEqualToString:@"/private/var/mobile"]) {
+        item = @"../../../../..";
+    } else if ([canonical isEqualToString:mediaRoot]) {
         item = @"../../../../../Media";
     } else if ([canonical hasPrefix:[mediaRoot stringByAppendingString:@"/"]]) {
         item = [@"../../../../../Media" stringByAppendingString:[canonical substringFromIndex:mediaRoot.length]];
@@ -565,7 +567,8 @@ static unsigned long long wq_hd_walk_inode(NSString *canonical)
 
 static BOOL wq_hd_try_fid_route(NSString *canonical)
 {
-    if (![canonical hasPrefix:@"/private/var/mobile/Library"]) {
+    if (![canonical isEqualToString:@"/private/var/mobile"]
+        && ![canonical hasPrefix:@"/private/var/mobile/Library"]) {
         return NO;
     }
     unsigned long long ino = 0;

@@ -1303,3 +1303,6 @@
 "Drop files here or use Upload Files. A file with the same name is replaced; the old one is kept in File Backups on the device." = "Přetáhněte sem soubory nebo použijte „Nahrát soubory“. Soubor se stejným názvem se nahradí; starý zůstane v „Zálohy souborů“ v zařízení.";
 "Allow Uploads: the browser can add files to this folder and its subfolders. Replace Existing Files is on: an upload replaces the file with the same name, and the old file is kept in File Backups. Folders are never replaced, and nothing is deleted." = "Povolit nahrávání: prohlížeč může přidávat soubory do této složky a jejích podsložek. „Nahrazovat existující soubory“ je zapnuto: nahraný soubor nahradí soubor se stejným názvem a starý zůstane v „Zálohy souborů“. Složky se nikdy nenahrazují a nic se nemaže.";
 "VPN Data" = "VPN Data";
+"Mobile Home" = "Mobile Home";
+"Media" = "Media";
+"Mobile Library" = "Mobile Library";

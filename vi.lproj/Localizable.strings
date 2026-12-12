@@ -1303,3 +1303,6 @@
 "Replace Existing Files is off. Reload the page." = "“Thay thế tệp hiện có” đang tắt. Hãy tải lại trang.";
 "Drop files here or use Upload Files. A file with the same name is replaced; the old one is kept in File Backups on the device." = "Thả tệp vào đây hoặc dùng “Tải tệp lên”. Tệp cùng tên sẽ được thay thế; tệp cũ được giữ trong “Bản sao lưu Tệp” trên thiết bị.";
 "Allow Uploads: the browser can add files to this folder and its subfolders. Replace Existing Files is on: an upload replaces the file with the same name, and the old file is kept in File Backups. Folders are never replaced, and nothing is deleted." = "Cho phép tải lên: trình duyệt có thể thêm tệp vào thư mục này và các thư mục con. “Thay thế tệp hiện có” đang bật: tệp tải lên sẽ thay thế tệp cùng tên, và tệp cũ được giữ trong “Bản sao lưu Tệp”. Thư mục không bao giờ bị thay thế, và không có gì bị xóa.";
+"Mobile Home" = "Thư mục Mobile";
+"Media" = "Phương tiện (Media)";
+"Mobile Library" = "Thư viện Mobile";

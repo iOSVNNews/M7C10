@@ -1303,3 +1303,6 @@
 "Drop files here or use Upload Files. A file with the same name is replaced; the old one is kept in File Backups on the device." = "将文件拖到此处或使用“上传文件”。同名文件会被替换；旧文件保留在设备上的“文件备份”中。";
 "Allow Uploads: the browser can add files to this folder and its subfolders. Replace Existing Files is on: an upload replaces the file with the same name, and the old file is kept in File Backups. Folders are never replaced, and nothing is deleted." = "允许上传：浏览器可以向此文件夹及其子文件夹添加文件。“替换现有文件”已开启：上传的文件会替换同名文件，旧文件保留在“文件备份”中。文件夹永远不会被替换，也不会删除任何内容。";
 "VPN Data" = "VPN Data";
+"Mobile Home" = "Mobile 主目录";
+"Media" = "媒体 (Media)";
+"Mobile Library" = "Mobile 资源库";

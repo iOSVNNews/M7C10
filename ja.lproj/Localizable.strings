@@ -1299,3 +1299,6 @@
 "Drop files here or use Upload Files. A file with the same name is replaced; the old one is kept in File Backups on the device." = "ここにファイルをドロップするか「ファイルをアップロード」を使ってください。同じ名前のファイルは置き換えられ、古いファイルはデバイスの「ファイルのバックアップ」に保持されます。";
 "Allow Uploads: the browser can add files to this folder and its subfolders. Replace Existing Files is on: an upload replaces the file with the same name, and the old file is kept in File Backups. Folders are never replaced, and nothing is deleted." = "アップロードを許可：ブラウザはこのフォルダとそのサブフォルダにファイルを追加できます。「既存のファイルを置き換える」がオンです：アップロードは同じ名前のファイルを置き換え、古いファイルは「ファイルのバックアップ」に保持されます。フォルダが置き換えられることはなく、何も削除されません。";
 "VPN Data" = "VPN Data";
+"Mobile Home" = "Mobile Home";
+"Media" = "Media";
+"Mobile Library" = "Mobile Library";

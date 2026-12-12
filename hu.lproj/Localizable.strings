@@ -1303,3 +1303,6 @@
 "Drop files here or use Upload Files. A file with the same name is replaced; the old one is kept in File Backups on the device." = "Húzza ide a fájlokat, vagy használja a(z) „Fájlok feltöltése” gombot. Az azonos nevű fájl lecserélődik; a régi megmarad a(z) „Fájlmentések” részben az eszközön.";
 "Allow Uploads: the browser can add files to this folder and its subfolders. Replace Existing Files is on: an upload replaces the file with the same name, and the old file is kept in File Backups. Folders are never replaced, and nothing is deleted." = "Feltöltés engedélyezése: a böngésző fájlokat adhat ehhez a mappához és almappáihoz. A(z) „Meglévő fájlok cseréje” be van kapcsolva: a feltöltött fájl lecseréli az azonos nevűt, a régi pedig megmarad a(z) „Fájlmentések” részben. Mappák soha nem cserélődnek, és semmi nem törlődik.";
 "VPN Data" = "VPN Data";
+"Mobile Home" = "Mobile Home";
+"Media" = "Media";
+"Mobile Library" = "Mobile Library";

@@ -3708,7 +3708,7 @@ NSArray<NSString *> *wq_enumerate(NSString *dir, int64_t maxInode, WQScanCancell
             return hd;
         }
     }
-    if (wqUnavailable) {
+    if (maxInode <= 0 && wqUnavailable) {
         // When worse_query itself is unavailable/patched, avoid triggering a multi-hour
         // full-volume inode scan for sandbox extensions worse_query cannot issue.
         return nil;

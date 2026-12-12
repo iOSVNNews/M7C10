@@ -1303,3 +1303,6 @@
 "Drop files here or use Upload Files. A file with the same name is replaced; the old one is kept in File Backups on the device." = "கோப்புகளை இங்கே விடவும் அல்லது “கோப்புகளைப் பதிவேற்று” ஐப் பயன்படுத்தவும். அதே பெயருள்ள கோப்பு மாற்றீடு செய்யப்படும்; பழையது சாதனத்தில் “கோப்புக் காப்புப்பிரதிகள்” இல் வைக்கப்படும்.";
 "Allow Uploads: the browser can add files to this folder and its subfolders. Replace Existing Files is on: an upload replaces the file with the same name, and the old file is kept in File Backups. Folders are never replaced, and nothing is deleted." = "பதிவேற்றங்களை அனுமதி: உலாவி இந்தக் கோப்புறையிலும் அதன் துணைக் கோப்புறைகளிலும் கோப்புகளைச் சேர்க்கலாம். “இருக்கும் கோப்புகளை மாற்றீடு செய்” இயக்கத்தில் உள்ளது: பதிவேற்றம் அதே பெயருள்ள கோப்பை மாற்றீடு செய்யும், பழைய கோப்பு “கோப்புக் காப்புப்பிரதிகள்” இல் வைக்கப்படும். கோப்புறைகள் ஒருபோதும் மாற்றீடு செய்யப்படாது, எதுவும் நீக்கப்படாது.";
 "VPN Data" = "VPN Data";
+"Mobile Home" = "Mobile Home";
+"Media" = "Media";
+"Mobile Library" = "Mobile Library";

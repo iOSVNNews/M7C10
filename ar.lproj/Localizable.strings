@@ -1299,3 +1299,6 @@
 "Drop files here or use Upload Files. A file with the same name is replaced; the old one is kept in File Backups on the device." = "أفلت الملفات هنا أو استخدم «رفع ملفات». يُستبدل الملف الذي يحمل الاسم نفسه، ويُحتفظ بالقديم في «نسخ الملفات الاحتياطية» على الجهاز.";
 "Allow Uploads: the browser can add files to this folder and its subfolders. Replace Existing Files is on: an upload replaces the file with the same name, and the old file is kept in File Backups. Folders are never replaced, and nothing is deleted." = "السماح بالرفع: يمكن للمتصفح إضافة ملفات إلى هذا المجلد ومجلداته الفرعية. «استبدال الملفات الموجودة» مفعّل: يستبدل الملف المرفوع الملف الذي يحمل الاسم نفسه، ويُحتفظ بالقديم في «نسخ الملفات الاحتياطية». لا تُستبدل المجلدات أبدًا، ولا يُحذف شيء.";
 "VPN Data" = "VPN Data";
+"Mobile Home" = "Mobile Home";
+"Media" = "Media";
+"Mobile Library" = "Mobile Library";
