@@ -118,9 +118,10 @@ if [[ -n "${FAKE_SDK:-}" ]]; then
     : > "$PAIRING_LIB"
     PAIRING_LIB_ARGS=("$PAIRING_LIB")
 elif [[ -f "$PAIRING_MANIFEST" ]]; then
-    CARGO_TARGET_DIR="$OUT/cargo-target" cargo build --locked --release \
+    PAIRING_TARGET_DIR="${CARGO_TARGET_DIR:-$ROOT/.work/cargo-target}"
+    CARGO_TARGET_DIR="$PAIRING_TARGET_DIR" cargo build --locked --release \
         --manifest-path "$PAIRING_MANIFEST" --target aarch64-apple-ios
-    PAIRING_LIB="$OUT/cargo-target/aarch64-apple-ios/release/libm7c_pairing_ffi.a"
+    PAIRING_LIB="$PAIRING_TARGET_DIR/aarch64-apple-ios/release/libm7c_pairing_ffi.a"
     [[ -f "$PAIRING_LIB" ]] || fail "Rust pairing library was not built"
     PAIRING_LIB_ARGS=("$PAIRING_LIB")
 else
