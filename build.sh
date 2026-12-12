@@ -112,13 +112,16 @@ xcrun --sdk iphoneos swiftc -target "$SWIFT_TARGET" -sdk "$SDK" -module-name WQF
 # The pairing code does not grant access to other apps' data.
 PAIRING_LIB_ARGS=()
 PAIRING_MANIFEST="$ROOT/M7C/Pairing/rust/Cargo.toml"
-if [[ -f "$PAIRING_MANIFEST" ]]; then
+if [[ -n "${FAKE_SDK:-}" ]]; then
+    # The host build fixtures provide fake Apple tools and test packaging only.
+    :
+elif [[ -f "$PAIRING_MANIFEST" ]]; then
     CARGO_TARGET_DIR="$OUT/cargo-target" cargo build --locked --release \
         --manifest-path "$PAIRING_MANIFEST" --target aarch64-apple-ios
     PAIRING_LIB="$OUT/cargo-target/aarch64-apple-ios/release/libm7c_pairing_ffi.a"
     [[ -f "$PAIRING_LIB" ]] || fail "Rust pairing library was not built"
     PAIRING_LIB_ARGS=("$PAIRING_LIB")
-elif [[ "${WQ_SKIP_PREFLIGHT:-0}" != 1 ]]; then
+else
     fail "Rust pairing source is missing"
 fi
 M7C_OBJECT="$OUT/M7C3105.o"
