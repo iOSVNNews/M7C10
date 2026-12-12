@@ -3557,8 +3557,8 @@ static NSString *wq_sqlite_set_key(NSString *path)
     c.secondaryText = detail;
     c.secondaryTextProperties.color = UIColor.secondaryLabelColor;
     UIImage *appIcon = item.bundleID ? wq_app_icon(item.bundleID) : nil;
-    c.image = appIcon ?: [UIImage systemImageNamed:item.unreadable ? (item.isDir ? @"lock.fill" : @"lock.doc")
-                                                 : item.isDir ? @"folder.fill" : (item.isLink ? @"link" : @"doc")];
+    c.image = appIcon ?: [UIImage systemImageNamed:item.unreadable ? (item.isDir ? @"lock.fill" : @"lock.doc.fill")
+                                                 : item.isDir ? @"folder.fill" : (item.isLink ? @"link" : @"doc.fill")];
     if (appIcon) c.imageProperties.maximumSize = CGSizeMake(36, 36);
     if (item.unreadable) {
         c.textProperties.color = UIColor.tertiaryLabelColor;
@@ -5026,6 +5026,9 @@ static UIImage *wq_language_flag(NSString *code)
 // default makes iOS use it too (system buttons, right-to-left layout). Inside
 // LiveContainer iOS doesn't apply that default, so the table is what counts
 // (#77); main() then sets the layout direction.
+static BOOL wq_any_unsaved_editor(void);
+static void wq_apply_language(void);
+
 @interface WQLanguageViewController : UITableViewController
 @end
 
@@ -5065,7 +5068,9 @@ static UIImage *wq_language_flag(NSString *code)
 
 - (NSString *)tableView:(UITableView *)tableView titleForFooterInSection:(NSInteger)section
 {
-    return section == 1 ? WQLocalized(@"The new language is used the next time WQ Files starts.") : nil;
+    (void)tableView;
+    (void)section;
+    return nil;
 }
 
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath
@@ -5101,6 +5106,10 @@ static UIImage *wq_language_flag(NSString *code)
     [tableView deselectRowAtIndexPath:indexPath animated:YES];
     NSString *code = indexPath.section == 0 ? @"" : _codes[(NSUInteger)indexPath.row];
     if ([code isEqualToString:wq_chosen_language() ?: @""]) return;
+    if (wq_any_unsaved_editor()) {
+        wq_alert(self, WQLocalized(@"Unsaved changes"), nil);
+        return;
+    }
     NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
     if (code.length) {
         [defaults setObject:code forKey:kWQLanguagePref];
@@ -5109,15 +5118,12 @@ static UIImage *wq_language_flag(NSString *code)
         [defaults removeObjectForKey:kWQLanguagePref];
         [defaults removeObjectForKey:@"AppleLanguages"];
     }
+    [defaults synchronize];
+    WQReloadLanguage();
+    self.title = WQLocalized(@"Language");
     [tableView reloadData];
-    UIAlertController *restart = wq_alert_controller(@"Restart WQ Files",
-        @"The new language is used the next time WQ Files starts.", UIAlertControllerStyleAlert);
-    [restart addAction:wq_alert_action(@"Later", UIAlertActionStyleCancel, nil)];
-    [restart addAction:wq_alert_action(@"Quit Now", UIAlertActionStyleDefault, ^(UIAlertAction *__unused a) {
-        [NSUserDefaults.standardUserDefaults synchronize];
-        exit(0);
-    })];
-    [self presentViewController:restart animated:YES completion:nil];
+    [[[UISelectionFeedbackGenerator alloc] init] selectionChanged];
+    wq_apply_language();
 }
 
 @end
@@ -6388,15 +6394,15 @@ static NSString *m7c_tool_title(NSString *key)
     grid.spacing = 10;
     UIStackView *row = nil;
     NSArray<NSArray<NSString *> *> *tools = @[
-        @[@"Apps", @"square.grid.3x3.fill", @"sky", @"App Data"],
+        @[@"Apps", @"app.badge.fill", @"sky", @"App Data"],
         @[@"Cache Cleaner", @"sparkles", @"mint", @"Library/Caches"],
         @[@"Go to Path…", @"arrow.right.circle.fill", @"violet", @"Path"],
         @[@"Backups", @"clock.arrow.circlepath", @"amber", @"App Backups"],
-        @[@"m7c.tool.patches", @"bandage.fill", @"pink", @"m7c.tool.patches_meta"],
-        @[@"m7c.tool.wallpapers", @"photo.on.rectangle.angled", @"indigo", @"m7c.tool.wallpapers_meta"],
+        @[@"m7c.tool.patches", @"wand.and.stars.inverse", @"pink", @"m7c.tool.patches_meta"],
+        @[@"m7c.tool.wallpapers", @"photo.stack.fill", @"indigo", @"m7c.tool.wallpapers_meta"],
         @[@"m7c.tool.dialer", @"circle.grid.3x3.fill", @"amber", @"m7c.tool.dialer_meta"],
-        @[@"m7c.tool.tweaks", @"slider.horizontal.3", @"blue", @"m7c.tool.tweaks_meta"],
-        @[@"m7c.tool.airlift", @"antenna.radiowaves.left.and.right", @"violet", @"m7c.tool.airlift_meta"],
+        @[@"m7c.tool.tweaks", @"cpu.fill", @"blue", @"m7c.tool.tweaks_meta"],
+        @[@"m7c.tool.airlift", @"paperplane.fill", @"violet", @"m7c.tool.airlift_meta"],
     ];
     for (NSUInteger i = 0; i < tools.count; i++) {
         NSArray *t = tools[i];
@@ -6490,18 +6496,18 @@ static NSString *m7c_tool_title(NSString *key)
 - (void)rebuildLocations
 {
     NSMutableArray<NSArray<NSString *> *> *locations = [@[
-        @[@"App Data", @"/private/var/mobile/Containers/Data/Application", @"square.grid.2x2"],
-        @[@"App Groups", @"/private/var/mobile/Containers/Shared/AppGroup", @"square.stack.3d.up"],
-        @[@"Extension Data", @"/private/var/mobile/Containers/Data/PluginKitPlugin", @"puzzlepiece.extension"],
-        @[@"VPN Data", @"/private/var/mobile/Containers/Data/VPNPlugin", @"network"],
-        @[@"Internal Daemons", @"/private/var/mobile/Containers/Data/InternalDaemon", @"gearshape.2"],
+        @[@"App Data", @"/private/var/mobile/Containers/Data/Application", @"square.grid.2x2.fill"],
+        @[@"App Groups", @"/private/var/mobile/Containers/Shared/AppGroup", @"square.stack.3d.up.fill"],
+        @[@"Extension Data", @"/private/var/mobile/Containers/Data/PluginKitPlugin", @"puzzlepiece.extension.fill"],
+        @[@"VPN Data", @"/private/var/mobile/Containers/Data/VPNPlugin", @"lock.shield.fill"],
+        @[@"Internal Daemons", @"/private/var/mobile/Containers/Data/InternalDaemon", @"gearshape.2.fill"],
         @[@"Mobile Home", @"/private/var/mobile", @"house.fill"],
-        @[@"Media", @"/private/var/mobile/Media", @"photo.stack"],
+        @[@"Media", @"/private/var/mobile/Media", @"photo.stack.fill"],
     ] mutableCopy];
     if (wq_app_bundles_reachable())
-        [locations addObject:@[@"App Bundles", @"/private/var/containers/Bundle/Application", @"app.badge"]];
+        [locations addObject:@[@"App Bundles", @"/private/var/containers/Bundle/Application", @"app.badge.fill"]];
     if (wq_system_areas_reachable())
-        [locations addObject:@[@"System Data", @"/private/var/containers/Data/System", @"cpu"]];
+        [locations addObject:@[@"System Data", @"/private/var/containers/Data/System", @"cpu.fill"]];
     _locations = locations;
 }
 
@@ -7407,20 +7413,20 @@ static NSString *const kWQTroubleshootingFooter =
 {
     {
         _locations = @[
-            @[@"App Data", @"/private/var/mobile/Containers/Data/Application", @"square.grid.2x2"],
-            @[@"App Groups", @"/private/var/mobile/Containers/Shared/AppGroup", @"square.stack.3d.up"],
-            @[@"Extension Data", @"/private/var/mobile/Containers/Data/PluginKitPlugin", @"puzzlepiece.extension"],
-            @[@"VPN Data", @"/private/var/mobile/Containers/Data/VPNPlugin", @"network"],
-            @[@"Internal Daemons", @"/private/var/mobile/Containers/Data/InternalDaemon", @"gearshape.2"],
-            @[@"Mobile Home", @"/private/var/mobile", @"house"],
-            @[@"Media", @"/private/var/mobile/Media", @"photo.stack"],
+            @[@"App Data", @"/private/var/mobile/Containers/Data/Application", @"square.grid.2x2.fill"],
+            @[@"App Groups", @"/private/var/mobile/Containers/Shared/AppGroup", @"square.stack.3d.up.fill"],
+            @[@"Extension Data", @"/private/var/mobile/Containers/Data/PluginKitPlugin", @"puzzlepiece.extension.fill"],
+            @[@"VPN Data", @"/private/var/mobile/Containers/Data/VPNPlugin", @"lock.shield.fill"],
+            @[@"Internal Daemons", @"/private/var/mobile/Containers/Data/InternalDaemon", @"gearshape.2.fill"],
+            @[@"Mobile Home", @"/private/var/mobile", @"house.fill"],
+            @[@"Media", @"/private/var/mobile/Media", @"photo.stack.fill"],
         ];
         // Bundle containers open on some iOS versions only (found by the
         // startup check); System Data on iOS 27.
         if (wq_app_bundles_reachable())
-            _locations = [_locations arrayByAddingObject:@[@"App Bundles", @"/private/var/containers/Bundle/Application", @"app.badge"]];
+            _locations = [_locations arrayByAddingObject:@[@"App Bundles", @"/private/var/containers/Bundle/Application", @"app.badge.fill"]];
         if (wq_system_areas_reachable())
-            _locations = [_locations arrayByAddingObject:@[@"System Data", @"/private/var/containers/Data/System", @"cpu"]];
+            _locations = [_locations arrayByAddingObject:@[@"System Data", @"/private/var/containers/Data/System", @"cpu.fill"]];
     }
 }
 
@@ -8236,6 +8242,15 @@ static void wq_apply_design(void)
             [UIView setAnimationsEnabled:enabled];
         } completion:nil];
     }
+}
+
+static void wq_apply_language(void)
+{
+    NSString *used = WQLanguageInUse();
+    NSLocaleLanguageDirection dir = [NSLocale characterDirectionForLanguage:used];
+    UIView.appearance.semanticContentAttribute = dir == NSLocaleLanguageDirectionRightToLeft
+        ? UISemanticContentAttributeForceRightToLeft : UISemanticContentAttributeForceLeftToRight;
+    wq_apply_design();
 }
 
 #pragma mark - Full scan: confirmation and progress window

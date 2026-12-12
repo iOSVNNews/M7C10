@@ -9,6 +9,38 @@ private final class ControllerBox {
     weak var controller: UIViewController?
 }
 
+@MainActor
+private final class M7CLanguageObserver: ObservableObject {
+    @Published var language: AppLanguage = .current
+    private var token: NSObjectProtocol?
+
+    init() {
+        token = NotificationCenter.default.addObserver(
+            forName: NSNotification.Name("WQLanguageDidChangeNotification"),
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                self?.language = .current
+            }
+        }
+    }
+
+    deinit {
+        if let token { NotificationCenter.default.removeObserver(token) }
+    }
+}
+
+private struct M7CLanguageContainer<Content: View>: View {
+    @StateObject private var observer = M7CLanguageObserver()
+    let content: () -> Content
+
+    var body: some View {
+        content()
+            .environment(\.appLanguage, observer.language)
+    }
+}
+
 @objc(M7CHost)
 public final class M7CHost: NSObject {
     // One store for the app's lifetime, like 3105's App.swift.
@@ -104,8 +136,9 @@ public final class M7CHost: NSObject {
         let close: () -> Void = {
             DispatchQueue.main.async { box.controller?.dismiss(animated: true) }
         }
-        let root = make(close)
-            .environment(\.appLanguage, AppLanguage.current)
+        let root = M7CLanguageContainer {
+            make(close)
+        }
             .font(.m7c(.body))
             .tint(AppTheme.accent)
             .preferredColorScheme(.dark)

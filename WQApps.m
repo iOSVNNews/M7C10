@@ -191,7 +191,7 @@
     NSString *seller = result[@"seller"];
     content.secondaryText = seller.length ? [NSString stringWithFormat:@"%@ · %@", seller, result[@"bundleId"]] : result[@"bundleId"];
     content.secondaryTextProperties.color = UIColor.secondaryLabelColor;
-    content.image = [_thumbs objectForKey:art] ?: [UIImage systemImageNamed:@"app.dashed"];
+    content.image = [_thumbs objectForKey:art] ?: [UIImage systemImageNamed:@"app.fill"];
     content.imageProperties.maximumSize = CGSizeMake(44, 44);
     content.imageProperties.reservedLayoutSize = CGSizeMake(44, 44);
     content.imageProperties.cornerRadius = 10;
@@ -1930,7 +1930,7 @@ static void WQAppScanWatch(WQScanCancellation *cancellation, NSUInteger lastSeri
     }
     if (app.installState == WQInstallOffloaded) c.secondaryText = [c.secondaryText stringByAppendingString:WQLocalized(@" · offloaded")];
     c.secondaryTextProperties.color = UIColor.secondaryLabelColor;
-    c.image = wq_app_icon(app.bundleID) ?: [UIImage systemImageNamed:@"app.dashed"];
+    c.image = wq_app_icon(app.bundleID) ?: [UIImage systemImageNamed:@"app.fill"];
     c.imageProperties.maximumSize = CGSizeMake(36, 36);
     cell.contentConfiguration = c;
     cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;

@@ -38,36 +38,82 @@ BOOL WQIsVerbatim(NSString *text)
 }
 
 NSString *const WQLanguageDefaultsKey = @"WQLanguage";
+NSNotificationName const WQLanguageDidChangeNotification = @"WQLanguageDidChangeNotification";
 
-static NSString *wq_language_in_use;
+static NSLock *gLocalizationLock;
+static NSBundle *gStringsBundle;
+static NSString *gLaunchedLanguage;
+static NSString *gLanguageInUse;
+
+static void wq_ensure_localization_init(void)
+{
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        gLocalizationLock = [NSLock new];
+        gLaunchedLanguage = [NSBundle.mainBundle.preferredLocalizations.firstObject copy] ?: @"en";
+    });
+}
+
+static NSBundle *wq_bundle_for_code(NSBundle *main, NSString *code)
+{
+    if (!code.length || [code containsString:@"/"] || [code hasPrefix:@"."]) return nil;
+    NSString *path = [main pathForResource:code ofType:@"lproj"]
+        ?: [main.resourcePath stringByAppendingPathComponent:[code stringByAppendingPathExtension:@"lproj"]];
+    NSBundle *picked = path ? [NSBundle bundleWithPath:path] : nil;
+    if (![picked pathForResource:@"Localizable" ofType:@"strings"]) return nil;
+    return picked;
+}
+
+static void wq_resolve_strings_bundle_locked(void)
+{
+    NSBundle *main = NSBundle.mainBundle;
+    NSString *code = [NSUserDefaults.standardUserDefaults stringForKey:WQLanguageDefaultsKey];
+    NSBundle *picked = wq_bundle_for_code(main, code);
+    if (picked) {
+        gStringsBundle = picked;
+        gLanguageInUse = [code copy];
+        return;
+    }
+    NSBundle *launched = wq_bundle_for_code(main, gLaunchedLanguage);
+    gStringsBundle = launched ?: main;
+    gLanguageInUse = gLaunchedLanguage;
+}
 
 // The bundle the strings come from: the picked language's .lproj, or the main
 // bundle, which answers in the language iOS launched the app in.
 static NSBundle *wq_strings_bundle(void)
 {
-    static NSBundle *bundle;
-    static dispatch_once_t once;
-    dispatch_once(&once, ^{
-        NSBundle *main = NSBundle.mainBundle;
-        bundle = main;
-        wq_language_in_use = main.preferredLocalizations.firstObject ?: @"en";
-        NSString *code = [NSUserDefaults.standardUserDefaults stringForKey:WQLanguageDefaultsKey];
-        // A code is a folder name here: nothing that could leave the bundle.
-        if (!code.length || [code containsString:@"/"] || [code hasPrefix:@"."]) return;
-        NSString *path = [main pathForResource:code ofType:@"lproj"]
-            ?: [main.resourcePath stringByAppendingPathComponent:[code stringByAppendingPathExtension:@"lproj"]];
-        NSBundle *picked = path ? [NSBundle bundleWithPath:path] : nil;
-        if (![picked pathForResource:@"Localizable" ofType:@"strings"]) return;   // not shipped (any more)
-        bundle = picked;
-        wq_language_in_use = [code copy];
-    });
+    wq_ensure_localization_init();
+    [gLocalizationLock lock];
+    if (!gStringsBundle) wq_resolve_strings_bundle_locked();
+    NSBundle *bundle = gStringsBundle;
+    [gLocalizationLock unlock];
     return bundle;
+}
+
+void WQReloadLanguage(void)
+{
+    wq_ensure_localization_init();
+    [gLocalizationLock lock];
+    wq_resolve_strings_bundle_locked();
+    [gLocalizationLock unlock];
+    if (NSThread.isMainThread) {
+        [NSNotificationCenter.defaultCenter postNotificationName:WQLanguageDidChangeNotification object:nil];
+    } else {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [NSNotificationCenter.defaultCenter postNotificationName:WQLanguageDidChangeNotification object:nil];
+        });
+    }
 }
 
 NSString *WQLanguageInUse(void)
 {
-    wq_strings_bundle();
-    return wq_language_in_use;
+    wq_ensure_localization_init();
+    [gLocalizationLock lock];
+    if (!gStringsBundle) wq_resolve_strings_bundle_locked();
+    NSString *lang = gLanguageInUse;
+    [gLocalizationLock unlock];
+    return lang;
 }
 
 NSString *WQLocalized(NSString *key)

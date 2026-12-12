@@ -23,11 +23,13 @@ NS_ASSUME_NONNULL_BEGIN
 // AppleLanguages at launch: an app run inside another app's process
 // (LiveContainer) starts in the host's language whatever it stored (#77).
 extern NSString *const WQLanguageDefaultsKey;
+extern NSNotificationName const WQLanguageDidChangeNotification;
 
 // The language whose table WQLocalized reads: the picked one when the app
-// ships it, otherwise the one iOS launched the app in. Fixed at first use;
-// a new pick applies at the next start.
+// ships it, otherwise the one iOS launched the app in. Updated live when
+// WQReloadLanguage() is called.
 NSString *WQLanguageInUse(void);
+void WQReloadLanguage(void);
 
 NSString *WQLocalized(NSString *key);
 NSString *_Nullable WQLocalizedNullable(NSString *_Nullable text);
