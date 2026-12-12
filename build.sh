@@ -114,7 +114,9 @@ PAIRING_LIB_ARGS=()
 PAIRING_MANIFEST="$ROOT/M7C/Pairing/rust/Cargo.toml"
 if [[ -n "${FAKE_SDK:-}" ]]; then
     # The host build fixtures provide fake Apple tools and test packaging only.
-    :
+    PAIRING_LIB="$OUT/pairing-fixture.a"
+    : > "$PAIRING_LIB"
+    PAIRING_LIB_ARGS=("$PAIRING_LIB")
 elif [[ -f "$PAIRING_MANIFEST" ]]; then
     CARGO_TARGET_DIR="$OUT/cargo-target" cargo build --locked --release \
         --manifest-path "$PAIRING_MANIFEST" --target aarch64-apple-ios
