@@ -3,7 +3,6 @@
 //  M7C10
 //
 //  Manages /var/preferences/FeatureFlags/Global.plist presets and custom flags
-//  (Liquid Glass disable, Lockscreen, Apple Intelligence, Clock Animation, Kiosk Mode)
 //  deployed safely over AirLift with automatic backup/restore of Global.plist.
 //
 //  GPL-3.0-or-later.
@@ -14,15 +13,24 @@ import Foundation
 struct FeatureFlagDefinition: Identifiable, Codable, Equatable {
     var id: UUID = UUID()
     var name: String
+    var titleKey: String? = nil
     var domain: String
     var keys: [String]
     var enabled: Bool
     var disableOnEnable: Bool = false
     var useNestedEnabledDict: Bool = false
 
+    func localizedTitle(_ language: AppLanguage) -> String {
+        if let titleKey, !titleKey.isEmpty {
+            return language.text(titleKey)
+        }
+        return name
+    }
+
     static let presets: [FeatureFlagDefinition] = [
         FeatureFlagDefinition(
             name: "Disable Liquid Glass (iOS 26)",
+            titleKey: "m7c.airlift.flag.liquid_glass",
             domain: "Solarium",
             keys: ["Solarium", "SolariumEnablement", "SolariumGlass", "SolariumIcons"],
             enabled: false,
@@ -30,15 +38,8 @@ struct FeatureFlagDefinition: Identifiable, Codable, Equatable {
             useNestedEnabledDict: true
         ),
         FeatureFlagDefinition(
-            name: "Disable Liquid Glass Icons",
-            domain: "Solarium",
-            keys: ["SolariumIcons", "SolariumGlass"],
-            enabled: false,
-            disableOnEnable: true,
-            useNestedEnabledDict: true
-        ),
-        FeatureFlagDefinition(
             name: "Disable Lockscreen Wallpapers / Editing",
+            titleKey: "m7c.airlift.flag.lockscreen_edit",
             domain: "LockScreen",
             keys: ["PosterBoard", "DisableLockScreenEditing"],
             enabled: false,
@@ -47,6 +48,7 @@ struct FeatureFlagDefinition: Identifiable, Codable, Equatable {
         ),
         FeatureFlagDefinition(
             name: "Clock Animation (Duality)",
+            titleKey: "m7c.airlift.flag.clock_anim",
             domain: "LockScreen",
             keys: ["Duality"],
             enabled: false,
@@ -55,6 +57,7 @@ struct FeatureFlagDefinition: Identifiable, Codable, Equatable {
         ),
         FeatureFlagDefinition(
             name: "Apple Intelligence UI (Greymatter)",
+            titleKey: "m7c.airlift.flag.apple_ai",
             domain: "Greymatter",
             keys: ["Greymatter", "GenerativePlayground", "SiriGenerativeUI"],
             enabled: false,
@@ -63,6 +66,7 @@ struct FeatureFlagDefinition: Identifiable, Codable, Equatable {
         ),
         FeatureFlagDefinition(
             name: "Kiosk Mode (DemoShell)",
+            titleKey: "m7c.airlift.flag.kiosk",
             domain: "StoreDemo",
             keys: ["DemoMode", "KioskMode"],
             enabled: false,
@@ -172,7 +176,6 @@ final class FeatureFlagsService {
                 existingDict = parsed
             }
         } else if !hasBackup {
-            // Device had no Global.plist yet; create an empty sentinel plist backup for clean reset.
             let emptyData = try serializePlist([:])
             try fileManager.createDirectory(at: backupPlistURL.deletingLastPathComponent(), withIntermediateDirectories: true)
             try emptyData.write(to: backupPlistURL, options: .atomic)

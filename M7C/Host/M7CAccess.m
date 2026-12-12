@@ -214,3 +214,78 @@ void m7c_open_log(void)
     if (!handler) return;
     dispatch_async(dispatch_get_main_queue(), ^{ handler(); });
 }
+
+NSArray<NSString *> *m7c_discover_pairing_files(void)
+{
+    NSMutableArray<NSString *> *found = [NSMutableArray array];
+    NSMutableSet<NSString *> *seen = [NSMutableSet set];
+    NSFileManager *fm = NSFileManager.defaultManager;
+
+    void (^checkDir)(NSString *) = ^(NSString *dir) {
+        if (dir.length == 0) return;
+        (void)m7c_grant(dir);
+        NSArray<NSString *> *items = [fm contentsOfDirectoryAtPath:dir error:nil];
+        for (NSString *name in items) {
+            NSString *lower = name.lowercaseString;
+            BOOL isCandidate = [lower isEqualToString:@"pairingfile.plist"]
+                || [lower isEqualToString:@"pairing.plist"]
+                || [lower isEqualToString:@"pairing_file.plist"]
+                || [lower hasSuffix:@".mobiledevicepairing"]
+                || ([lower containsString:@"pairing"] && [lower hasSuffix:@".plist"]);
+            if (!isCandidate) continue;
+            NSString *full = [dir stringByAppendingPathComponent:name];
+            if ([seen containsObject:full]) continue;
+            (void)m7c_grant(full);
+            NSData *data = [NSData dataWithContentsOfFile:full];
+            if (!data.length || data.length > 2 * 1024 * 1024) continue;
+            id plist = [NSPropertyListSerialization propertyListWithData:data options:0 format:nil error:nil];
+            NSDictionary *dict = [plist isKindOfClass:NSDictionary.class] ? plist : nil;
+            if (dict && (dict[@"HostCertificate"] || dict[@"HostPrivateKey"] || dict[@"HostID"])) {
+                [seen addObject:full];
+                [found addObject:full];
+            }
+        }
+    };
+
+    NSArray<NSString *> *docs = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES);
+    for (NSString *doc in docs) {
+        checkDir(doc);
+    }
+
+    // Known apps that store reusable pairing files in their Documents/Library.
+    NSArray<NSString *> *knownBundleIDs = @[
+        @"com.stik.debug",
+        @"com.stik.stikdebug",
+        @"com.SideStore.SideStore",
+        @"com.rileytestut.AltStore",
+        @"com.osy86.Jitterbug",
+        @"com.nginx.EnsWilde",
+        @"com.nguyenls3005.EnsWilde",
+        @"com.Stossy11.MeloNX",
+    ];
+    for (NSString *bid in knownBundleIDs) {
+        NSString *container = m7c_app_data_container(bid);
+        if (!container.length) continue;
+        checkDir([container stringByAppendingPathComponent:@"Documents"]);
+        checkDir([container stringByAppendingPathComponent:@"Library/Application Support"]);
+        checkDir([container stringByAppendingPathComponent:@"Library/Application Support/SideStore"]);
+    }
+
+    // Also inspect any readable app container directories via current sandbox backend.
+    NSString *appsRoot = @"/private/var/mobile/Containers/Data/Application";
+    if (m7c_grant(appsRoot)) {
+        NSArray<NSString *> *containers = [fm contentsOfDirectoryAtPath:appsRoot error:nil];
+        NSUInteger checked = 0;
+        for (NSString *entry in containers) {
+            if (checked >= 80) break;
+            NSString *cpath = [appsRoot stringByAppendingPathComponent:entry];
+            NSString *docsDir = [cpath stringByAppendingPathComponent:@"Documents"];
+            if (m7c_grant(cpath) && [fm fileExistsAtPath:docsDir]) {
+                checked++;
+                checkDir(docsDir);
+            }
+        }
+    }
+
+    return found;
+}

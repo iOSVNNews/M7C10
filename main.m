@@ -16,6 +16,7 @@
 #import "WQTextSupport.h"
 #import "WQAccess.h"
 #import "WQMCMBridge.h"
+#import "WQHotd0gBridge.h"
 #import "WQShortcuts.h"
 #import "WQLaunchServices.h"
 #import "WQUI.h"
@@ -6844,7 +6845,7 @@ static NSString *m7c_tool_title(NSString *key)
     if (_checkingAccess) {
         tint = UIColor.systemOrangeColor;
         _statusLabel.text = WQLocalizedNullable(@"Checking access…");
-    } else if (!_appGroupName.length && !wq_mcm_is_mobile_house_arrest()) {
+    } else if (!_appGroupName.length && !wq_mcm_is_mobile_house_arrest() && !wq_has_hotd0g()) {
         tint = UIColor.systemOrangeColor;
         _statusLabel.text = WQLocalizedNullable(@"No App Group");
     } else if (_pendingHealthFailure.count || gHealthFailed) {
@@ -6858,7 +6859,8 @@ static NSString *m7c_tool_title(NSString *key)
     _statusPill.backgroundColor = [tint colorWithAlphaComponent:0.13];
     NSString *accessDesc = _appGroupName.length
         ? _appGroupName
-        : (wq_mcm_is_mobile_house_arrest() ? @"MobileHouseArrest" : WQLocalizedNullable(@"No App Group"));
+        : (wq_mcm_is_mobile_house_arrest() ? @"MobileHouseArrest"
+            : (wq_has_hotd0g() ? @"hotd0g (iOS 27.3 RC)" : WQLocalizedNullable(@"No App Group")));
     _heroSubtitle.text = [NSString stringWithFormat:@"%@\n%@", wq_device_line(), accessDesc];
     _quickButton.enabled = !_checkingAccess;
     UIButtonConfiguration *cfg = _quickButton.configuration;
@@ -8447,11 +8449,14 @@ int main(int argc, char *argv[])
         wq_set_group_label_resolver(wq_group_id_for_container);
         wq_set_container_list_provider(wq_ls_container_paths);
         wq_set_mcm_hooks(wq_mcm_is_mobile_house_arrest, wq_mcm_grant_path, wq_mcm_enumerate_containers);
+        wq_set_hotd0g_hooks(wq_hotd0g_is_available, wq_hotd0g_grant_path, wq_hotd0g_enumerate_dir);
         m7c_set_app_container_fallback(^NSString *(NSString *bundleID) {
-            return wq_mcm_app_data_container(bundleID);
+            return wq_mcm_app_data_container(bundleID) ?: wq_hotd0g_app_data_container(bundleID);
         });
         m7c_set_access_backend_provider(^NSString *{
-            return wq_mcm_is_mobile_house_arrest() ? @"MobileHouseArrest" : @"worse_query";
+            if (wq_mcm_is_mobile_house_arrest()) return @"MobileHouseArrest";
+            if ((!wq_app_group() || wq_worse_query_patched()) && wq_hotd0g_is_available()) return @"hotd0g (iOS 27.3 RC)";
+            return @"worse_query";
         });
         wq_set_full_scan_ui(wq_confirm_full_scan, wq_full_scan_progress);
         wq_scan_lifecycle_install(wq_full_scan_has_background_time);

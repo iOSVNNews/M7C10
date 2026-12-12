@@ -308,7 +308,7 @@ struct PatchRuleEditorView: View {
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                         .font(.body.monospaced())
-                    TextField("Library/path/file", text: $relativePath)
+                    TextField(language.text("patch.destination_placeholder"), text: $relativePath)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                         .font(.body.monospaced())

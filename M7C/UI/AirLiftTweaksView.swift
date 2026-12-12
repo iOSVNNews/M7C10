@@ -4,10 +4,10 @@
 //
 //  AirLift features adapted from EnsWilde (up to iOS 27.2 beta 2):
 //  - Pluggable Pairing & Tunnel Transport (ready for StikDebug no-VPN integration)
+//    plus on-device auto-detection & .plist/.mobiledevicepairing import
 //  - Apple Wallet card image & pass.json customization (with live syslog scan)
 //  - Disable Call Recording announcement audio (backup/apply/restore)
 //  - System Feature Flags manager (/var/preferences/FeatureFlags/Global.plist)
-//  - AirLift Device Respring + NeoSpring fallback
 //
 //  GPL-3.0-or-later.
 //
@@ -47,6 +47,7 @@ struct AirLiftTweaksView: View {
     @State private var customHostText: String = ""
     @State private var preferLoopback: Bool = true
     @State private var showPairingImporter: Bool = false
+    @State private var showPairingGuide: Bool = false
 
     // Apple Wallet State
     @State private var walletCards: [AppleWalletCard] = []
@@ -69,6 +70,14 @@ struct AirLiftTweaksView: View {
     @State private var isBusy: Bool = false
     @State private var statusMessage: String?
     @State private var alert: AirLiftAlert?
+
+    private static var pairingContentTypes: [UTType] {
+        var types: [UTType] = [.propertyList, .xml, .data]
+        if let mdp = UTType(filenameExtension: "mobiledevicepairing") {
+            types.insert(mdp, at: 0)
+        }
+        return types
+    }
 
     init(
         onOpenSettings: @escaping () -> Void = {},
@@ -120,9 +129,12 @@ struct AirLiftTweaksView: View {
             }
             .fileImporter(
                 isPresented: $showPairingImporter,
-                allowedContentTypes: [.propertyList, .data]
+                allowedContentTypes: Self.pairingContentTypes
             ) { result in
                 handlePairingImport(result)
+            }
+            .sheet(isPresented: $showPairingGuide) {
+                PairingGuideSheet()
             }
             .sheet(item: $editingCard) { card in
                 WalletCardEditorSheet(card: card) { updated in
@@ -171,7 +183,9 @@ struct AirLiftTweaksView: View {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 10) {
                     AppRowIcon(
-                        systemName: externalProviderName != nil ? "bolt.horizontal.circle.fill" : (pairingMetadata != nil ? "checkmark.shield.fill" : "antenna.radiowaves.left.and.right"),
+                        systemName: externalProviderName != nil
+                            ? "bolt.horizontal.circle.fill"
+                            : (pairingMetadata != nil ? "checkmark.shield.fill" : "antenna.radiowaves.left.and.right"),
                         tint: (externalProviderName != nil || pairingMetadata != nil) ? .green : .orange
                     )
                     VStack(alignment: .leading, spacing: 2) {
@@ -192,7 +206,8 @@ struct AirLiftTweaksView: View {
                                 .lineLimit(1)
                                 .truncationMode(.middle)
                         }
-                        Text("\(meta.fileURL.lastPathComponent) · Cert: \(meta.hasHostCertificate ? "OK" : "Missing")")
+                        let certText = language.text(meta.hasHostCertificate ? "m7c.airlift.cert_ok" : "m7c.airlift.cert_missing")
+                        Text("\(meta.fileURL.lastPathComponent) · \(certText)")
                             .font(.m7c(.caption2))
                             .foregroundStyle(.secondary)
                     }
@@ -209,6 +224,25 @@ struct AirLiftTweaksView: View {
                 }
             }
             .padding(.vertical, 2)
+
+            Button {
+                autoDetectPairing()
+            } label: {
+                Label(language.text("m7c.airlift.auto_detect_pairing"), systemImage: "magnifyingglass.circle.fill")
+            }
+            .disabled(isBusy)
+
+            Button {
+                showPairingImporter = true
+            } label: {
+                Label(language.text("m7c.airlift.import_pairing"), systemImage: "doc.badge.plus")
+            }
+
+            Button {
+                showPairingGuide = true
+            } label: {
+                Label(language.text("m7c.airlift.pairing_guide_btn"), systemImage: "questionmark.circle")
+            }
 
             HStack {
                 Text(language.text("m7c.airlift.custom_host"))
@@ -235,12 +269,6 @@ struct AirLiftTweaksView: View {
             }
             .onChange(of: preferLoopback) { _, newValue in
                 transport.preferLoopbackProbe = newValue
-            }
-
-            Button {
-                showPairingImporter = true
-            } label: {
-                Label(language.text("m7c.airlift.import_pairing"), systemImage: "doc.badge.plus")
             }
 
             Button {
@@ -382,7 +410,7 @@ struct AirLiftTweaksView: View {
             ForEach($featureFlags) { $flag in
                 Toggle(isOn: $flag.enabled) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(flag.name)
+                        Text(flag.localizedTitle(language))
                             .font(.m7c(.subheadline))
                         Text("\(flag.domain): \(flag.keys.joined(separator: ", "))")
                             .font(.m7c(.caption2))
@@ -502,6 +530,26 @@ struct AirLiftTweaksView: View {
                 detectedInterfaces = detected
                 externalProviderName = transport.activeExternalProvider?.displayName
                 pairingMetadata = transport.inspectPairingFile()
+            }
+        }
+    }
+
+    private func autoDetectPairing() {
+        runAirLiftWork(status: language.text("m7c.airlift.auto_detecting")) {
+            transport.autoDetectAndImportPairingFile()
+        } onSuccessValue: { found in
+            if let found {
+                pairingMetadata = found
+                refreshInterfaces()
+                showMessage(
+                    title: language.text("m7c.airlift.done"),
+                    body: "\(language.text("m7c.airlift.pairing_found")): \(found.fileURL.lastPathComponent)"
+                )
+            } else {
+                showMessage(
+                    title: language.text("m7c.airlift.error"),
+                    body: language.text("m7c.airlift.pairing_not_found")
+                )
             }
         }
     }
@@ -628,15 +676,9 @@ struct AirLiftTweaksView: View {
     private func performRespring() {
         isBusy = true
         statusMessage = language.text("tweaks.respringing")
-        DispatchQueue.global(qos: .userInitiated).async {
-            let airliftSucceeded = (try? transport.respringDevice { line in m7c_log(line) }) ?? false
-            DispatchQueue.main.async {
-                isBusy = false
-                statusMessage = nil
-                if !airliftSucceeded {
-                    RespringHelper.triggerNeoSpring()
-                }
-            }
+        RespringHelper.respringBestAvailable {
+            isBusy = false
+            statusMessage = nil
         }
     }
 
@@ -697,40 +739,77 @@ struct AirLiftTweaksView: View {
     private func buildAlert(_ item: AirLiftAlert) -> Alert {
         switch item.kind {
         case .message(let title, let body):
-            return Alert(title: Text(title), message: Text(body), dismissButton: .default(Text("OK")))
+            return Alert(
+                title: Text(title),
+                message: Text(body),
+                dismissButton: .default(Text(language.text("common.ok")))
+            )
         case .confirmApplyCallSilence:
             return Alert(
                 title: Text(language.text("m7c.airlift.call.apply")),
                 message: Text(language.text("m7c.airlift.call.confirm_apply")),
                 primaryButton: .default(Text(language.text("m7c.airlift.apply"))) { applyCallRecordingSilence() },
-                secondaryButton: .cancel()
+                secondaryButton: .cancel(Text(language.text("common.cancel")))
             )
         case .confirmRestoreCallSilence:
             return Alert(
                 title: Text(language.text("m7c.airlift.call.restore")),
                 message: Text(language.text("m7c.airlift.call.confirm_restore")),
                 primaryButton: .destructive(Text(language.text("m7c.airlift.restore"))) { restoreCallRecordingOriginals() },
-                secondaryButton: .cancel()
+                secondaryButton: .cancel(Text(language.text("common.cancel")))
             )
         case .confirmRestoreFeatureFlags:
             return Alert(
                 title: Text(language.text("m7c.airlift.flags.restore")),
                 message: Text(language.text("m7c.airlift.flags.confirm_restore")),
                 primaryButton: .destructive(Text(language.text("m7c.airlift.restore"))) { restoreFeatureFlags() },
-                secondaryButton: .cancel()
+                secondaryButton: .cancel(Text(language.text("common.cancel")))
             )
         case .confirmRespring:
             return Alert(
                 title: Text(language.text("m7c.airlift.respring")),
                 message: Text(language.text("m7c.airlift.confirm_respring")),
                 primaryButton: .destructive(Text(language.text("m7c.airlift.respring"))) { performRespring() },
-                secondaryButton: .cancel()
+                secondaryButton: .cancel(Text(language.text("common.cancel")))
             )
         }
     }
 }
 
 // MARK: - Sheets
+
+private struct PairingGuideSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.appLanguage) private var language
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section(header: Text(language.text("m7c.airlift.guide.opt1_title"))) {
+                    Text(language.text("m7c.airlift.guide.opt1_body"))
+                        .font(.m7c(.subheadline))
+                }
+                Section(header: Text(language.text("m7c.airlift.guide.opt2_title"))) {
+                    Text(language.text("m7c.airlift.guide.opt2_body"))
+                        .font(.m7c(.subheadline))
+                }
+                Section(header: Text(language.text("m7c.airlift.guide.opt3_title"))) {
+                    Text(language.text("m7c.airlift.guide.opt3_body"))
+                        .font(.m7c(.subheadline))
+                }
+            }
+            .listStyle(.insetGrouped)
+            .m7cList()
+            .navigationTitle(language.text("m7c.airlift.pairing_guide_btn"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(language.text("common.done")) { dismiss() }
+                }
+            }
+        }
+    }
+}
 
 private struct WalletCardEditorSheet: View {
     @Environment(\.dismiss) private var dismiss
@@ -755,21 +834,21 @@ private struct WalletCardEditorSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section(header: Text("Card")) {
-                    TextField("Name", text: $card.name)
+                Section(header: Text(language.text("m7c.airlift.wallet.card_section"))) {
+                    TextField(language.text("m7c.airlift.wallet.name_placeholder"), text: $card.name)
                     Text(card.id)
                         .font(.m7c(.caption))
                         .foregroundStyle(.secondary)
-                    Toggle("Enabled", isOn: $card.enabled)
-                    Toggle("Retina (@3x)", isOn: $card.useRetina)
+                    Toggle(language.text("m7c.airlift.wallet.enabled"), isOn: $card.enabled)
+                    Toggle(language.text("m7c.airlift.wallet.retina"), isOn: $card.useRetina)
                 }
 
                 Section(header: Text("pass.json")) {
-                    TextField("Primary Account Suffix (4 digits)", text: $suffixText)
+                    TextField(language.text("m7c.airlift.wallet.suffix_placeholder"), text: $suffixText)
                         .keyboardType(.numbersAndPunctuation)
                 }
 
-                Section(header: Text("Artwork")) {
+                Section(header: Text(language.text("m7c.airlift.wallet.artwork_section"))) {
                     if let previewImage {
                         Image(uiImage: previewImage)
                             .resizable()
@@ -831,10 +910,10 @@ private struct WalletManualAddSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("Card ID (UUID / DPAN)", text: $cardID)
+                    TextField(language.text("m7c.airlift.wallet.id_placeholder"), text: $cardID)
                         .autocorrectionDisabled()
                         .textInputAutocapitalization(.never)
-                    TextField("Name (Optional)", text: $cardName)
+                    TextField(language.text("m7c.airlift.wallet.name_optional"), text: $cardName)
                 }
 
                 Section {
@@ -902,10 +981,10 @@ private struct WalletArchiveImportSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("Card ID (UUID / DPAN)", text: $cardID)
+                    TextField(language.text("m7c.airlift.wallet.id_placeholder"), text: $cardID)
                         .autocorrectionDisabled()
                         .textInputAutocapitalization(.never)
-                    TextField("Name (Optional)", text: $cardName)
+                    TextField(language.text("m7c.airlift.wallet.name_optional"), text: $cardName)
                 }
                 Section {
                     Button(language.text("m7c.airlift.wallet.select_zip")) {
@@ -962,14 +1041,14 @@ private struct FeatureFlagCustomSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                TextField("Display Name", text: $name)
-                TextField("Domain (e.g. SpringBoard)", text: $domain)
+                TextField(language.text("m7c.airlift.flags.display_name"), text: $name)
+                TextField(language.text("m7c.airlift.flags.domain_placeholder"), text: $domain)
                     .autocorrectionDisabled()
                     .textInputAutocapitalization(.never)
-                TextField("Keys (comma separated)", text: $keysCSV)
+                TextField(language.text("m7c.airlift.flags.keys_placeholder"), text: $keysCSV)
                     .autocorrectionDisabled()
                     .textInputAutocapitalization(.never)
-                Toggle("Use { Enabled: Bool } format", isOn: $useNested)
+                Toggle(language.text("m7c.airlift.flags.nested_toggle"), isOn: $useNested)
             }
             .navigationTitle(language.text("m7c.airlift.flags.add_custom"))
             .navigationBarTitleDisplayMode(.inline)

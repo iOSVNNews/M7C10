@@ -311,6 +311,13 @@ void wq_set_mcm_hooks(BOOL (*_Nullable isMHA)(void),
 BOOL wq_has_mobile_house_arrest(void);
 NSArray<NSString *> *_Nullable wq_mcm_fallback_enumerate(NSString *basePath);
 
+// Optional hotd0g (VoiceShortcuts + FileProvider) backend hooks (iOS 15.0 - 27.3 RC).
+void wq_set_hotd0g_hooks(BOOL (*_Nullable isAvailable)(void),
+                         BOOL (*_Nullable grantPath)(NSString *path),
+                         NSArray<NSString *> *_Nullable (*_Nullable enumerateDir)(NSString *basePath));
+BOOL wq_has_hotd0g(void);
+NSArray<NSString *> *_Nullable wq_hotd0g_fallback_enumerate(NSString *basePath);
+
 // Backups of overwritten or deleted files, mirrored by original path.
 NSString *wq_backup_root(void);
 // App backups live in Documents/AppBackups, a sibling of file backups.

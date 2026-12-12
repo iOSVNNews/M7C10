@@ -21,6 +21,7 @@ NSString *m7c_app_data_container(NSString *bundleID)
 }
 BOOL m7c_is_app_data_container(NSString *path) { return [path isEqualToString:M7CTestGame] || [path isEqualToString:M7CTestDenied]; }
 NSString *m7c_access_backend_name(void) { return @"worse_query"; }
+NSArray<NSString *> *m7c_discover_pairing_files(void) { return @[]; }
 NSString *m7c_device_machine(void) { return @"arm64-test"; }
 NSDictionary<NSString *, id> *m7c_copy_mobilegestalt_image(void) { return nil; }
 void m7c_set_app_container_fallback(NSString *_Nullable (^resolver)(NSString *)) { (void)resolver; }

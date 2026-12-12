@@ -92,7 +92,7 @@ final class AppleWalletStore {
         var cards = loadCards()
         let cleanedID = card.id.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !cleanedID.isEmpty else {
-            throw AirliftServiceError.validationFailed("Card ID is required.")
+            throw AirliftServiceError.validationFailed(AppLanguage.current.text("m7c.airlift.err.card_id_required"))
         }
         var updated = card
         updated.id = cleanedID
@@ -175,7 +175,7 @@ final class AppleWalletStore {
         }
 
         guard importedCount > 0 else {
-            throw AirliftServiceError.validationFailed("No Apple Wallet assets found in selected archive.")
+            throw AirliftServiceError.validationFailed(AppLanguage.current.text("m7c.airlift.err.no_wallet_assets"))
         }
         return card
     }
@@ -227,7 +227,7 @@ enum AppleWalletService {
     ) throws -> Int {
         let enabledCards = cards.filter(\.enabled)
         guard !enabledCards.isEmpty else {
-            throw AirliftServiceError.validationFailed("No enabled Apple Wallet cards to apply.")
+            throw AirliftServiceError.validationFailed(AppLanguage.current.text("m7c.airlift.err.no_enabled_cards"))
         }
 
         try fileManager.createDirectory(at: stageURL, withIntermediateDirectories: true)
@@ -311,7 +311,7 @@ enum AppleWalletService {
                 }
 
                 DispatchQueue.global().asyncAfter(deadline: .now() + timeout) {
-                    finish(.failure(AirliftServiceError.validationFailed("Syslog card scan timed out (\(Int(timeout))s).")))
+                    finish(.failure(AirliftServiceError.validationFailed("\(AppLanguage.current.text("m7c.airlift.err.scan_timeout")) (\(Int(timeout))s).")))
                 }
 
                 DispatchQueue.global(qos: .userInitiated).async {
@@ -325,7 +325,7 @@ enum AppleWalletService {
                                 }
                             }
                         }
-                        finish(.failure(AirliftServiceError.validationFailed("Syslog stream ended before a Card ID was detected.")))
+                        finish(.failure(AirliftServiceError.validationFailed(AppLanguage.current.text("m7c.airlift.err.syslog_ended"))))
                     } catch {
                         finish(.failure(error))
                     }

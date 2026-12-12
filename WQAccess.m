@@ -375,6 +375,10 @@ static BOOL (*gMCMIsMHA)(void);
 static BOOL (*gMCMGrantPath)(NSString *);
 static NSArray<NSString *> *(*gMCMEnumerateContainers)(NSString *);
 
+static BOOL (*gHotd0gIsAvailable)(void);
+static BOOL (*gHotd0gGrantPath)(NSString *);
+static NSArray<NSString *> *(*gHotd0gEnumerateDir)(NSString *);
+
 void wq_set_mcm_hooks(BOOL (*isMHA)(void),
                       BOOL (*grantPath)(NSString *),
                       NSArray<NSString *> *(*enumerateContainers)(NSString *))
@@ -384,9 +388,23 @@ void wq_set_mcm_hooks(BOOL (*isMHA)(void),
     gMCMEnumerateContainers = enumerateContainers;
 }
 
+void wq_set_hotd0g_hooks(BOOL (*isAvailable)(void),
+                         BOOL (*grantPath)(NSString *),
+                         NSArray<NSString *> *(*enumerateDir)(NSString *))
+{
+    gHotd0gIsAvailable = isAvailable;
+    gHotd0gGrantPath = grantPath;
+    gHotd0gEnumerateDir = enumerateDir;
+}
+
 BOOL wq_has_mobile_house_arrest(void)
 {
     return gMCMIsMHA ? gMCMIsMHA() : NO;
+}
+
+BOOL wq_has_hotd0g(void)
+{
+    return gHotd0gIsAvailable ? gHotd0gIsAvailable() : NO;
 }
 
 NSArray<NSString *> *wq_mcm_fallback_enumerate(NSString *basePath)
@@ -395,9 +413,19 @@ NSArray<NSString *> *wq_mcm_fallback_enumerate(NSString *basePath)
         ? gMCMEnumerateContainers(basePath) : nil;
 }
 
+NSArray<NSString *> *wq_hotd0g_fallback_enumerate(NSString *basePath)
+{
+    return gHotd0gEnumerateDir ? gHotd0gEnumerateDir(basePath) : nil;
+}
+
 static BOOL wq_mcm_try_grant(NSString *path)
 {
     return (wq_has_mobile_house_arrest() && gMCMGrantPath) ? gMCMGrantPath(path) : NO;
+}
+
+static BOOL wq_hotd0g_try_grant(NSString *path)
+{
+    return gHotd0gGrantPath ? gHotd0gGrantPath(path) : NO;
 }
 
 BOOL wq_system_areas_reachable(void)
@@ -609,7 +637,8 @@ static BOOL wq_grant_unchecked(NSString *path)
     }
     struct stat st;
     if (lstat(key.fileSystemRepresentation, &st) != 0) {
-        if ((errno == EPERM || errno == EACCES || errno == ENOENT) && wq_mcm_try_grant(key)) {
+        if ((errno == EPERM || errno == EACCES || errno == ENOENT)
+            && (wq_mcm_try_grant(key) || wq_hotd0g_try_grant(key))) {
             gGrants[key] = @(-1000);
             [gGrantOrder addObject:key];
             [gGrantLock unlock];
@@ -672,7 +701,7 @@ static BOOL wq_grant_unchecked(NSString *path)
     if (handle >= 0) {  // failures are retried next time
         gGrants[key] = @(handle);
         [gGrantOrder addObject:key];
-    } else if (wq_mcm_try_grant(key)) {
+    } else if (wq_mcm_try_grant(key) || wq_hotd0g_try_grant(key)) {
         gGrants[key] = @(-1000);
         [gGrantOrder addObject:key];
         [gGrantLock unlock];
@@ -3620,6 +3649,15 @@ NSArray<NSString *> *wq_enumerate(NSString *dir, int64_t maxInode, WQScanCancell
             }
         }
     }
+    if (maxInode <= 0 && (!wq_app_group() || wq_has_hotd0g())) {
+        if (!wq_app_group() || NSProcessInfo.processInfo.operatingSystemVersion.majorVersion < 26) {
+            NSArray<NSString *> *hd = wq_hotd0g_fallback_enumerate(base);
+            if (hd.count) {
+                if (progress) progress(1, 1, hd.count);
+                return hd;
+            }
+        }
+    }
     struct stat baseStat = {0};
     int baseError = lstat(base.fileSystemRepresentation, &baseStat);
     if (baseError == 0 && !S_ISDIR(baseStat.st_mode)) {
@@ -3703,6 +3741,8 @@ NSArray<NSString *> *wq_enumerate(NSString *dir, int64_t maxInode, WQScanCancell
             NSArray<NSString *> *mcm = wq_mcm_fallback_enumerate(base);
             if (mcm.count) return mcm;
         }
+        NSArray<NSString *> *hd = wq_hotd0g_fallback_enumerate(base);
+        if (hd.count) return hd;
         return nil;
     }
     if (dynamicBound) wq_check_scan_completion(fsid, probeInode, dir);
@@ -3710,6 +3750,10 @@ NSArray<NSString *> *wq_enumerate(NSString *dir, int64_t maxInode, WQScanCancell
     if (!sorted.count && wq_has_mobile_house_arrest()) {
         NSArray<NSString *> *mcm = wq_mcm_fallback_enumerate(base);
         if (mcm.count) return mcm;
+    }
+    if (!sorted.count) {
+        NSArray<NSString *> *hd = wq_hotd0g_fallback_enumerate(base);
+        if (hd.count) return hd;
     }
     return sorted;
 }

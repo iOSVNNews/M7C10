@@ -122,7 +122,7 @@ struct SystemTweaksView: View {
                         title: Text(language.text("tweaks.respring")),
                         message: Text(language.text("tweaks.respring_confirm")),
                         primaryButton: .destructive(Text(language.text("tweaks.respring"))) {
-                            RespringHelper.triggerNeoSpring()
+                            RespringHelper.respringBestAvailable()
                         },
                         secondaryButton: .cancel(Text(language.text("common.cancel")))
                     )
@@ -154,7 +154,7 @@ struct SystemTweaksView: View {
                     Text(language.text("tweaks.mg.cache_status"))
                         .font(.m7c(.subheadline))
                     Spacer()
-                    Text("\(snapshot.byteCount) B · \(snapshot.layout?.slotCount ?? 0) slots")
+                    Text("\(snapshot.byteCount) B · \(snapshot.layout?.slotCount ?? 0) \(language.text("tweaks.mg.slots"))")
                         .font(.caption.monospaced())
                         .foregroundStyle(AppTheme.textMuted)
                 }
@@ -592,7 +592,7 @@ private struct CacheExtraEditorView: View {
             .listStyle(.insetGrouped)
             .m7cList()
         }
-        .navigationTitle("CacheExtra")
+        .navigationTitle(language.text("tweaks.mg.cache_extra_title"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItemGroup(placement: .navigationBarTrailing) {
@@ -613,11 +613,11 @@ private struct CacheExtraEditorView: View {
         .sheet(isPresented: $showAddSheet) {
             NavigationStack {
                 Form {
-                    TextField("Key", text: $newKey)
+                    TextField(language.text("tweaks.mg.key_placeholder"), text: $newKey)
                         .font(.body.monospaced())
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
-                    Picker("Type", selection: $newKind) {
+                    Picker(language.text("tweaks.mg.type_label"), selection: $newKind) {
                         ForEach(MGValueKind.allCases) { kind in
                             Text(kind.rawValue).tag(kind)
                         }
@@ -627,7 +627,7 @@ private struct CacheExtraEditorView: View {
                         .frame(minHeight: 120)
                 }
                 .m7cList()
-                .navigationTitle("Add Key")
+                .navigationTitle(language.text("tweaks.mg.add_key_title"))
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
                         Button(language.text("common.cancel")) { showAddSheet = false }
@@ -739,7 +739,7 @@ private struct CacheExtraValueEditSheet: View {
                 }
             }
             .m7cList()
-            .navigationTitle("Edit Value")
+            .navigationTitle(language.text("tweaks.mg.edit_value_title"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(language.text("common.cancel")) { dismiss() }

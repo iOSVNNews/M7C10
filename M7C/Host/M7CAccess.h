@@ -32,9 +32,13 @@ BOOL m7c_is_app_data_container(NSString *path);
 // cannot list containers (e.g. MobileHouseArrest dual backend).
 void m7c_set_app_container_fallback(NSString *_Nullable (^_Nullable resolver)(NSString *bundleID));
 
-// Optional backend label provider ("worse_query" or "MobileHouseArrest").
+// Optional backend label provider ("worse_query", "MobileHouseArrest", or "hotd0g").
 void m7c_set_access_backend_provider(NSString *(^_Nullable provider)(void));
 NSString *m7c_access_backend_name(void);
+
+// Scans accessible app containers (SideStore, StikDebug, AltStore, etc.) and local
+// documents for existing pairingFile.plist / .mobiledevicepairing files.
+NSArray<NSString *> *m7c_discover_pairing_files(void);
 
 // Hardware machine identifier (e.g. "iPhone17,2").
 NSString *m7c_device_machine(void);

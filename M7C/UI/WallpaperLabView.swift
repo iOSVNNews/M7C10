@@ -116,7 +116,7 @@ struct WallpaperLabView: View {
                 .foregroundStyle(.secondary)
                 if report.canInstall {
                     Button {
-                        RespringHelper.triggerNeoSpring()
+                        RespringHelper.respringBestAvailable()
                     } label: {
                         Label(language.text("tweaks.respring"), systemImage: "arrow.triangle.2.circlepath")
                     }

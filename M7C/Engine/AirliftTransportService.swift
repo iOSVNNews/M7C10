@@ -106,9 +106,9 @@ enum AirliftServiceError: LocalizedError, Equatable {
         case .invalidPairingFile(let detail):
             return detail
         case .missingBundledResource(let name):
-            return "Missing bundled AirLift asset: \(name)"
+            return "\(AppLanguage.current.text("m7c.airlift.err.missing_asset")): \(name)"
         case .unsafePath(let path):
-            return "Unsafe path: \(path)"
+            return "\(AppLanguage.current.text("m7c.airlift.err.unsafe_path")): \(path)"
         case .noBackupAvailable:
             return AppLanguage.current.text("m7c.airlift.err.no_backup")
         case .validationFailed(let detail), .ffiFailed(let detail):
@@ -364,14 +364,14 @@ final class AirliftTransportManager: @unchecked Sendable {
         }
         let data = try Data(contentsOf: sourceURL)
         guard !data.isEmpty, data.count <= 2 * 1_024 * 1_024 else {
-            throw AirliftServiceError.invalidPairingFile("Pairing file is empty or exceeds 2 MB.")
+            throw AirliftServiceError.invalidPairingFile(AppLanguage.current.text("m7c.airlift.err.pairing_size"))
         }
         guard let plist = try? PropertyListSerialization.propertyList(from: data, options: [], format: nil) as? [String: Any] else {
-            throw AirliftServiceError.invalidPairingFile("Selected file is not a valid Apple property list pairing file.")
+            throw AirliftServiceError.invalidPairingFile(AppLanguage.current.text("m7c.airlift.err.pairing_plist"))
         }
         let hasIdentity = plist["HostCertificate"] != nil || plist["HostPrivateKey"] != nil || plist["HostID"] != nil || plist["UDID"] != nil
         guard hasIdentity else {
-            throw AirliftServiceError.invalidPairingFile("Pairing plist is missing HostCertificate / HostID / UDID fields.")
+            throw AirliftServiceError.invalidPairingFile(AppLanguage.current.text("m7c.airlift.err.pairing_fields"))
         }
 
         let dir = managedPairingURL.deletingLastPathComponent()
@@ -379,6 +379,18 @@ final class AirliftTransportManager: @unchecked Sendable {
         try data.write(to: managedPairingURL, options: .atomic)
         m7c_log("airlift: imported pairingFile.plist (\(data.count) bytes)")
         return inspectPairingFile(at: managedPairingURL)!
+    }
+
+    @discardableResult
+    func autoDetectAndImportPairingFile() -> AirliftPairingMetadata? {
+        let candidates = m7c_discover_pairing_files()
+        for path in candidates {
+            let url = URL(fileURLWithPath: path)
+            if let meta = try? importPairingFile(from: url) {
+                return meta
+            }
+        }
+        return nil
     }
 
     func removeManagedPairingFile() {

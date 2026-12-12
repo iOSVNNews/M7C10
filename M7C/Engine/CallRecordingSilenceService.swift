@@ -143,7 +143,7 @@ final class CallRecordingSilenceService {
             let remoteData = try client.readFile(pairingPath: session.pairingFileURL.path, iosPath: remotePath, log: log)
             if remoteData == silent[item.targetFilename] {
                 throw AirliftServiceError.validationFailed(
-                    "Device already has silent call recording tones without an existing backup (\(item.targetFilename))."
+                    "\(AppLanguage.current.text("m7c.airlift.err.already_silenced")) (\(item.targetFilename))."
                 )
             }
             try remoteData.write(to: backupRootURL.appendingPathComponent(item.targetFilename), options: .atomic)
@@ -196,7 +196,7 @@ final class CallRecordingSilenceService {
                 log: log
             )
             guard verifyData == expected else {
-                throw AirliftServiceError.validationFailed("Verification mismatch for \(filename)")
+                throw AirliftServiceError.validationFailed("\(AppLanguage.current.text("m7c.airlift.err.verify_mismatch")): \(filename)")
             }
         }
         m7c_log("airlift: disabled Call Recording announcement tones")
@@ -217,7 +217,7 @@ final class CallRecordingSilenceService {
             let backupFile = backupRootURL.appendingPathComponent(entry.filename)
             let data = try Data(contentsOf: backupFile)
             guard Self.sha256Hex(data) == entry.originalSHA256 else {
-                throw AirliftServiceError.validationFailed("Corrupted local backup for \(entry.filename)")
+                throw AirliftServiceError.validationFailed("\(AppLanguage.current.text("m7c.airlift.err.corrupt_backup")): \(entry.filename)")
             }
             try data.write(to: stageDir.appendingPathComponent(entry.filename), options: .atomic)
             expectedByName[entry.filename] = data
@@ -238,7 +238,7 @@ final class CallRecordingSilenceService {
                 log: log
             )
             guard verifyData == expected else {
-                throw AirliftServiceError.validationFailed("Restore verification mismatch for \(filename)")
+                throw AirliftServiceError.validationFailed("\(AppLanguage.current.text("m7c.airlift.err.restore_mismatch")): \(filename)")
             }
         }
         m7c_log("airlift: restored original Call Recording announcement tones")

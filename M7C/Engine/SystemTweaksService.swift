@@ -94,12 +94,18 @@ enum SystemTweaksError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .accessDenied(let path): return "Cannot obtain read/write access to \(path)."
-        case .missingFile(let path): return "File not found: \(path)"
-        case .invalidPlist(let reason): return reason
-        case .backupMissing: return "No verified original MobileGestalt backup was found."
-        case .backupCorrupt: return "Original backup failed SHA-256 verification."
-        case .writeFailed(let reason): return reason
+        case .accessDenied(let path):
+            return "\(AppLanguage.current.text("tweaks.err.access_denied")) \(path)"
+        case .missingFile(let path):
+            return "\(AppLanguage.current.text("tweaks.err.missing_file")) \(path)"
+        case .invalidPlist(let reason):
+            return reason
+        case .backupMissing:
+            return AppLanguage.current.text("tweaks.err.backup_missing")
+        case .backupCorrupt:
+            return AppLanguage.current.text("tweaks.err.backup_corrupt")
+        case .writeFailed(let reason):
+            return reason
         }
     }
 }
@@ -370,7 +376,7 @@ final class SystemTweaksService {
         let digest = sha256Hex(data)
         let readback = try Data(contentsOf: url)
         guard readback == data, sha256Hex(readback) == digest else {
-            throw SystemTweaksError.writeFailed("Backup readback verification failed for \(url.lastPathComponent).")
+            throw SystemTweaksError.writeFailed("\(AppLanguage.current.text("tweaks.err.backup_verify")) \(url.lastPathComponent).")
         }
         if let shaURL {
             try Data(digest.utf8).write(to: shaURL, options: .atomic)
@@ -391,7 +397,7 @@ final class SystemTweaksService {
         let flags = O_RDWR | O_CLOEXEC | (createIfMissing ? O_CREAT : 0)
         let fd = open(path, flags, 0o644)
         guard fd >= 0 else {
-            throw SystemTweaksError.writeFailed("open(\(url.lastPathComponent)) failed (errno \(errno)).")
+            throw SystemTweaksError.writeFailed("\(AppLanguage.current.text("tweaks.err.open_failed")) \(url.lastPathComponent) (errno \(errno)).")
         }
         defer { close(fd) }
 
@@ -401,11 +407,11 @@ final class SystemTweaksService {
             return pwrite(fd, base, data.count, 0)
         }
         guard written == data.count else {
-            throw SystemTweaksError.writeFailed("pwrite(\(url.lastPathComponent)) wrote \(written)/\(data.count) bytes (errno \(errno)).")
+            throw SystemTweaksError.writeFailed("\(AppLanguage.current.text("tweaks.err.write_failed")) \(url.lastPathComponent) (\(written)/\(data.count) B, errno \(errno)).")
         }
         if oldSize > off_t(data.count) {
             guard ftruncate(fd, off_t(data.count)) == 0 else {
-                throw SystemTweaksError.writeFailed("ftruncate(\(url.lastPathComponent)) failed (errno \(errno)).")
+                throw SystemTweaksError.writeFailed("\(AppLanguage.current.text("tweaks.err.truncate_failed")) \(url.lastPathComponent) (errno \(errno)).")
             }
         }
         if fcntl(fd, F_FULLFSYNC) == -1 {
@@ -413,7 +419,7 @@ final class SystemTweaksService {
         }
         let readback = try Data(contentsOf: url)
         guard readback == data else {
-            throw SystemTweaksError.writeFailed("Readback verification failed after writing \(url.lastPathComponent).")
+            throw SystemTweaksError.writeFailed("\(AppLanguage.current.text("tweaks.err.readback_failed")) \(url.lastPathComponent).")
         }
     }
 }

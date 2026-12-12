@@ -87,12 +87,15 @@ NSArray<WQHealthCheck *> *wq_health_run(void (^stage)(NSString *))
     BOOL patched = WQWorseQueryPatchedBuild(build);
     if (patched) wq_log(@"health: build %@ is iOS 27.3 beta 2 or later, where Apple patched worse_query", build);
 
-    // 1. App Group (or MobileHouseArrest signing identity).
+    // 1. App Group (or MobileHouseArrest / hotd0g).
     if (stage) stage(WQLocalized(@"Checking the App Group…"));
     NSString *group = wq_app_group();
     BOOL hasMHA = wq_has_mobile_house_arrest();
+    BOOL hasHotd0g = wq_has_hotd0g();
     if (hasMHA && !group) {
         [checks addObject:wq_check(@"App Group", WQHealthOK, @"MobileHouseArrest (ContainerManager)")];
+    } else if (hasHotd0g && (!group || patched)) {
+        [checks addObject:wq_check(@"App Group", WQHealthOK, @"hotd0g (VoiceShortcuts / iOS 15–27.3 RC)")];
     } else {
         [checks addObject:wq_check(@"App Group", group ? WQHealthOK : WQHealthFailed,
             group ?: WQLocalized(@"Missing: the tool that signed WQ Files removed it. Re-install with AltStore, SideStore or Impactor."))];
@@ -101,12 +104,15 @@ NSArray<WQHealthCheck *> *wq_health_run(void (^stage)(NSString *))
     // 2. Other apps' folders.
     if (stage) stage(WQLocalized(@"Finding other apps' folders…"));
     NSString *home = [NSHomeDirectory() stringByResolvingSymlinksInPath];
-    BOOL canQueryApps = (group != nil && !patched) || hasMHA;
+    BOOL canQueryApps = (group != nil && !patched) || hasMHA || hasHotd0g;
     NSArray<NSString *> *containers = canQueryApps
         ? wq_enumerate(@"/private/var/mobile/Containers/Data/Application", 0, nil, nil)
         : nil;
     if (!containers.count && hasMHA) {
         containers = wq_mcm_fallback_enumerate(@"/private/var/mobile/Containers/Data/Application");
+    }
+    if (!containers.count && hasHotd0g) {
+        containers = wq_hotd0g_fallback_enumerate(@"/private/var/mobile/Containers/Data/Application");
     }
     NSArray<NSString *> *sample = wq_health_sample(containers ?: @[], home, 8);
     WQHealthCheck *folders;
@@ -174,7 +180,8 @@ NSArray<WQHealthCheck *> *wq_health_run(void (^stage)(NSString *))
 
     // 5. iOS version.
     BOOL tested = ((os.majorVersion == 26 || os.majorVersion == 27) && !patched)
-        || (hasMHA && (os.majorVersion == 18 || os.majorVersion == 26 || os.majorVersion == 27));
+        || (hasMHA && (os.majorVersion == 18 || os.majorVersion == 26 || os.majorVersion == 27))
+        || (hasHotd0g && os.majorVersion >= 15 && os.majorVersion <= 27);
     [checks addObject:wq_check(@"iOS version", tested ? WQHealthOK : WQHealthWarning,
         tested ? osText
         : patched ? WQLocalizedFormat(@"iOS %@ (%@): Apple patched worse_query in iOS 27.3 beta 2. Folders that still open here may stop opening.", osText, build)

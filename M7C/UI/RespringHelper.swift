@@ -60,5 +60,17 @@ enum RespringHelper {
         webView.loadHTMLString(neospringHTML, baseURL: nil)
         m7c_log("respring: NeoSpring triggered")
     }
+
+    static func respringBestAvailable(completion: (() -> Void)? = nil) {
+        DispatchQueue.global(qos: .userInitiated).async {
+            let airliftOK = (try? AirliftTransportManager.shared.respringDevice { line in m7c_log(line) }) ?? false
+            DispatchQueue.main.async {
+                completion?()
+                if !airliftOK {
+                    triggerNeoSpring()
+                }
+            }
+        }
+    }
 }
 #endif
