@@ -341,44 +341,142 @@ final class AirliftTransportManager: @unchecked Sendable {
 
     func inspectPairingFile(at url: URL? = nil) -> AirliftPairingMetadata? {
         guard let target = url ?? activePairingFileURL(),
-              let data = try? Data(contentsOf: target),
-              let dict = try? PropertyListSerialization.propertyList(from: data, options: [], format: nil) as? [String: Any] else {
+              let data = try? readCoordinatedData(from: target),
+              let dict = Self.decodePairingDictionary(from: data) else {
             return nil
         }
+        return Self.metadata(from: dict, fileURL: target)
+    }
+
+    @discardableResult
+    func importPairingFile(from sourceURL: URL) throws -> AirliftPairingMetadata {
+        let data: Data
+        do {
+            data = try readCoordinatedData(from: sourceURL)
+        } catch {
+            m7c_log("airlift: pairing read failed (\(sourceURL.lastPathComponent)): \(error.localizedDescription)")
+            throw AirliftServiceError.invalidPairingFile(error.localizedDescription)
+        }
+        guard !data.isEmpty, data.count <= 2 * 1_024 * 1_024 else {
+            throw AirliftServiceError.invalidPairingFile(AppLanguage.current.text("m7c.airlift.err.pairing_size"))
+        }
+        guard let plist = Self.decodePairingDictionary(from: data) else {
+            m7c_log("airlift: invalid pairing format (\(sourceURL.lastPathComponent), \(data.count) B)")
+            throw AirliftServiceError.invalidPairingFile(AppLanguage.current.text("m7c.airlift.err.pairing_plist"))
+        }
+        let hasIdentity = plist["HostCertificate"] != nil
+            || plist["HostPrivateKey"] != nil
+            || plist["RootCertificate"] != nil
+            || plist["RootPrivateKey"] != nil
+            || plist["DeviceCertificate"] != nil
+            || plist["HostID"] != nil
+            || plist["SystemBUID"] != nil
+            || plist["UDID"] != nil
+            || plist["EscrowBag"] != nil
+        guard hasIdentity else {
+            throw AirliftServiceError.invalidPairingFile(AppLanguage.current.text("m7c.airlift.err.pairing_fields"))
+        }
+
+        let normalizedData = (try? PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)) ?? data
+        let dir = managedPairingURL.deletingLastPathComponent()
+        try fileManager.createDirectory(at: dir, withIntermediateDirectories: true)
+        try normalizedData.write(to: managedPairingURL, options: .atomic)
+        m7c_log("airlift: imported pairing (\(sourceURL.lastPathComponent), \(normalizedData.count) B)")
+        return Self.metadata(from: plist, fileURL: managedPairingURL)
+    }
+
+    private func readCoordinatedData(from url: URL) throws -> Data {
+        let accessed = url.startAccessingSecurityScopedResource()
+        defer {
+            if accessed { url.stopAccessingSecurityScopedResource() }
+        }
+        if let direct = try? Data(contentsOf: url) {
+            return direct
+        }
+        var coordinatedError: NSError?
+        var readData: Data?
+        var readError: Error?
+        let coordinator = NSFileCoordinator()
+        coordinator.coordinate(readingItemAt: url, options: .withoutChanges, error: &coordinatedError) { actualURL in
+            do {
+                readData = try Data(contentsOf: actualURL)
+            } catch {
+                readError = error
+            }
+        }
+        if let readData {
+            return readData
+        }
+        throw readError ?? coordinatedError ?? CocoaError(.fileReadNoPermission)
+    }
+
+    private static func metadata(from dict: [String: Any], fileURL: URL) -> AirliftPairingMetadata {
         let hasCert = (dict["HostCertificate"] as? Data)?.isEmpty == false
             || (dict["RootCertificate"] as? Data)?.isEmpty == false
+            || (dict["HostCertificate"] as? String)?.isEmpty == false
+            || (dict["RootCertificate"] as? String)?.isEmpty == false
         return AirliftPairingMetadata(
-            fileURL: target,
-            udid: dict["UDID"] as? String,
+            fileURL: fileURL,
+            udid: (dict["UDID"] as? String) ?? (dict["UniqueDeviceID"] as? String),
             hostID: dict["HostID"] as? String,
             systemBUID: dict["SystemBUID"] as? String,
             hasHostCertificate: hasCert
         )
     }
 
-    @discardableResult
-    func importPairingFile(from sourceURL: URL) throws -> AirliftPairingMetadata {
-        let accessed = sourceURL.startAccessingSecurityScopedResource()
-        defer {
-            if accessed { sourceURL.stopAccessingSecurityScopedResource() }
+    private static func decodePairingDictionary(from rawData: Data) -> [String: Any]? {
+        var candidates: [Data] = [rawData]
+        let bom: [UInt8] = [0xEF, 0xBB, 0xBF]
+        if rawData.starts(with: bom) {
+            candidates.append(Data(rawData.dropFirst(3)))
         }
-        let data = try Data(contentsOf: sourceURL)
-        guard !data.isEmpty, data.count <= 2 * 1_024 * 1_024 else {
-            throw AirliftServiceError.invalidPairingFile(AppLanguage.current.text("m7c.airlift.err.pairing_size"))
-        }
-        guard let plist = try? PropertyListSerialization.propertyList(from: data, options: [], format: nil) as? [String: Any] else {
-            throw AirliftServiceError.invalidPairingFile(AppLanguage.current.text("m7c.airlift.err.pairing_plist"))
-        }
-        let hasIdentity = plist["HostCertificate"] != nil || plist["HostPrivateKey"] != nil || plist["HostID"] != nil || plist["UDID"] != nil
-        guard hasIdentity else {
-            throw AirliftServiceError.invalidPairingFile(AppLanguage.current.text("m7c.airlift.err.pairing_fields"))
+        if let text = String(data: rawData, encoding: .utf8) {
+            let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            if let xmlStart = trimmed.range(of: "<?xml") ?? trimmed.range(of: "<!DOCTYPE") ?? trimmed.range(of: "<plist") {
+                if let sub = String(trimmed[xmlStart.lowerBound...]).data(using: .utf8) {
+                    candidates.append(sub)
+                }
+            } else if let jsonData = trimmed.data(using: .utf8), jsonData != rawData {
+                candidates.append(jsonData)
+            }
         }
 
-        let dir = managedPairingURL.deletingLastPathComponent()
-        try fileManager.createDirectory(at: dir, withIntermediateDirectories: true)
-        try data.write(to: managedPairingURL, options: .atomic)
-        m7c_log("airlift: imported pairingFile.plist (\(data.count) bytes)")
-        return inspectPairingFile(at: managedPairingURL)!
+        for candidate in candidates {
+            if let plist = try? PropertyListSerialization.propertyList(from: candidate, options: [], format: nil) as? [String: Any] {
+                return unwrapPairingRecord(plist)
+            }
+            if let json = try? JSONSerialization.jsonObject(with: candidate, options: []) as? [String: Any] {
+                return normalizeJSONPairingDictionary(unwrapPairingRecord(json))
+            }
+        }
+        return nil
+    }
+
+    private static func unwrapPairingRecord(_ dict: [String: Any]) -> [String: Any] {
+        for key in ["PairRecord", "PairingRecord", "pairing", "record"] {
+            if let nested = dict[key] as? [String: Any] {
+                return nested
+            }
+        }
+        return dict
+    }
+
+    private static func normalizeJSONPairingDictionary(_ dict: [String: Any]) -> [String: Any] {
+        var out = dict
+        let dataKeys = [
+            "HostCertificate", "HostPrivateKey",
+            "RootCertificate", "RootPrivateKey",
+            "DeviceCertificate", "EscrowBag",
+        ]
+        for key in dataKeys {
+            guard let str = dict[key] as? String else { continue }
+            if let raw = Data(base64Encoded: str, options: .ignoreUnknownCharacters), !raw.isEmpty {
+                out[key] = raw
+            } else if let utf8 = str.data(using: .utf8), !utf8.isEmpty {
+                out[key] = utf8
+            }
+        }
+        return out
     }
 
     func removeManagedPairingFile() {

@@ -16,6 +16,26 @@ import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
 
+private enum AirLiftSheet: Identifiable {
+    case pairingImporter
+    case pairingGuide
+    case editCard(AppleWalletCard)
+    case manualAddCard
+    case archiveImportCard
+    case addCustomFlag
+
+    var id: String {
+        switch self {
+        case .pairingImporter: return "pairingImporter"
+        case .pairingGuide: return "pairingGuide"
+        case .editCard(let card): return "edit:\(card.id)"
+        case .manualAddCard: return "manualAddCard"
+        case .archiveImportCard: return "archiveImportCard"
+        case .addCustomFlag: return "addCustomFlag"
+        }
+    }
+}
+
 private struct AirLiftAlert: Identifiable {
     enum Kind {
         case message(title: String, body: String)
@@ -46,14 +66,10 @@ struct AirLiftTweaksView: View {
     @State private var detectedInterfaces: [AirliftDetectedInterface] = []
     @State private var customHostText: String = ""
     @State private var preferLoopback: Bool = true
-    @State private var showPairingImporter: Bool = false
-    @State private var showPairingGuide: Bool = false
+    @State private var activeSheet: AirLiftSheet?
 
     // Apple Wallet State
     @State private var walletCards: [AppleWalletCard] = []
-    @State private var editingCard: AppleWalletCard?
-    @State private var showManualAddCard: Bool = false
-    @State private var showArchiveImportCard: Bool = false
     @State private var isScanningCardID: Bool = false
     @State private var scanTask: Task<Void, Never>?
 
@@ -64,7 +80,6 @@ struct AirLiftTweaksView: View {
     // Feature Flags State
     @State private var featureFlags: [FeatureFlagDefinition] = []
     @State private var hasFlagsBackup: Bool = false
-    @State private var showAddCustomFlag: Bool = false
 
     // Execution State
     @State private var isBusy: Bool = false
@@ -72,7 +87,7 @@ struct AirLiftTweaksView: View {
     @State private var alert: AirLiftAlert?
 
     private static var pairingContentTypes: [UTType] {
-        var types: [UTType] = [.propertyList, .xml, .data]
+        var types: [UTType] = [.item, .propertyList, .xml, .json, .data]
         if let mdp = UTType(filenameExtension: "mobiledevicepairing") {
             types.insert(mdp, at: 0)
         }
@@ -127,44 +142,71 @@ struct AirLiftTweaksView: View {
             .alert(item: $alert) { item in
                 buildAlert(item)
             }
-            .fileImporter(
-                isPresented: $showPairingImporter,
-                allowedContentTypes: Self.pairingContentTypes
-            ) { result in
-                handlePairingImport(result)
-            }
-            .sheet(isPresented: $showPairingGuide) {
-                PairingGuideSheet()
-            }
-            .sheet(item: $editingCard) { card in
-                WalletCardEditorSheet(card: card) { updated in
-                    saveWalletCard(updated)
-                }
-            }
-            .sheet(isPresented: $showManualAddCard) {
-                WalletManualAddSheet(
-                    isScanning: $isScanningCardID,
-                    onStartScan: { onDetected in
-                        startSyslogScan(onDetected: onDetected)
-                    },
-                    onCancelScan: {
-                        scanTask?.cancel()
-                        isScanningCardID = false
-                    },
-                    onSave: { newCard in
+            .sheet(item: $activeSheet) { sheet in
+                switch sheet {
+                case .pairingImporter:
+                    FileDocumentPicker(
+                        allowedContentTypes: Self.pairingContentTypes,
+                        copiesSelectedDocument: true,
+                        allowsMultipleSelection: false,
+                        onSelection: { result in
+                            let importedResult: Result<AirliftPairingMetadata, Error>
+                            switch result {
+                            case .failure(let error):
+                                importedResult = .failure(error)
+                            case .success(let urls):
+                                if let first = urls.first {
+                                    importedResult = Result { try transport.importPairingFile(from: first) }
+                                } else {
+                                    importedResult = .failure(AirliftServiceError.missingPairingFile)
+                                }
+                            }
+                            activeSheet = nil
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+                                switch importedResult {
+                                case .failure(let error):
+                                    showMessage(title: language.text("m7c.airlift.error"), body: error.localizedDescription)
+                                case .success(let meta):
+                                    pairingMetadata = meta
+                                    refreshInterfaces()
+                                    showMessage(title: language.text("m7c.airlift.done"), body: language.text("m7c.airlift.pairing_imported"))
+                                }
+                            }
+                        },
+                        onCancel: {
+                            activeSheet = nil
+                        }
+                    )
+                    .ignoresSafeArea()
+                case .pairingGuide:
+                    PairingGuideSheet()
+                case .editCard(let card):
+                    WalletCardEditorSheet(card: card) { updated in
+                        saveWalletCard(updated)
+                    }
+                case .manualAddCard:
+                    WalletManualAddSheet(
+                        isScanning: $isScanningCardID,
+                        onStartScan: { onDetected in
+                            startSyslogScan(onDetected: onDetected)
+                        },
+                        onCancelScan: {
+                            scanTask?.cancel()
+                            isScanningCardID = false
+                        },
+                        onSave: { newCard in
+                            saveWalletCard(newCard)
+                        }
+                    )
+                case .archiveImportCard:
+                    WalletArchiveImportSheet { newCard in
                         saveWalletCard(newCard)
                     }
-                )
-            }
-            .sheet(isPresented: $showArchiveImportCard) {
-                WalletArchiveImportSheet { newCard in
-                    saveWalletCard(newCard)
-                }
-            }
-            .sheet(isPresented: $showAddCustomFlag) {
-                FeatureFlagCustomSheet { customFlag in
-                    featureFlags.append(customFlag)
-                    try? flagsService.saveFlags(featureFlags)
+                case .addCustomFlag:
+                    FeatureFlagCustomSheet { customFlag in
+                        featureFlags.append(customFlag)
+                        try? flagsService.saveFlags(featureFlags)
+                    }
                 }
             }
             .onAppear {
@@ -226,13 +268,13 @@ struct AirLiftTweaksView: View {
             .padding(.vertical, 2)
 
             Button {
-                showPairingImporter = true
+                activeSheet = .pairingImporter
             } label: {
                 Label(language.text("m7c.airlift.import_pairing"), systemImage: "doc.badge.plus")
             }
 
             Button {
-                showPairingGuide = true
+                activeSheet = .pairingGuide
             } label: {
                 Label(language.text("m7c.airlift.pairing_guide_btn"), systemImage: "questionmark.circle")
             }
@@ -303,7 +345,7 @@ struct AirLiftTweaksView: View {
                         }
                         Spacer()
                         Button {
-                            editingCard = card
+                            activeSheet = .editCard(card)
                         } label: {
                             Image(systemName: "slider.horizontal.3")
                                 .foregroundStyle(AppTheme.accent)
@@ -328,7 +370,7 @@ struct AirLiftTweaksView: View {
 
             HStack(spacing: 12) {
                 Button {
-                    showManualAddCard = true
+                    activeSheet = .manualAddCard
                 } label: {
                     Label(language.text("m7c.airlift.wallet.add_manual"), systemImage: "plus.circle")
                 }
@@ -336,7 +378,7 @@ struct AirLiftTweaksView: View {
                 Spacer()
 
                 Button {
-                    showArchiveImportCard = true
+                    activeSheet = .archiveImportCard
                 } label: {
                     Label(language.text("m7c.airlift.wallet.import_zip"), systemImage: "doc.zipper")
                 }
@@ -418,7 +460,7 @@ struct AirLiftTweaksView: View {
             }
 
             Button {
-                showAddCustomFlag = true
+                activeSheet = .addCustomFlag
             } label: {
                 Label(language.text("m7c.airlift.flags.add_custom"), systemImage: "plus")
             }
@@ -523,21 +565,6 @@ struct AirLiftTweaksView: View {
                 detectedInterfaces = detected
                 externalProviderName = transport.activeExternalProvider?.displayName
                 pairingMetadata = transport.inspectPairingFile()
-            }
-        }
-    }
-
-    private func handlePairingImport(_ result: Result<URL, Error>) {
-        switch result {
-        case .failure(let error):
-            showMessage(title: language.text("m7c.airlift.error"), body: error.localizedDescription)
-        case .success(let url):
-            do {
-                pairingMetadata = try transport.importPairingFile(from: url)
-                refreshInterfaces()
-                showMessage(title: language.text("m7c.airlift.done"), body: language.text("m7c.airlift.pairing_imported"))
-            } catch {
-                showMessage(title: language.text("m7c.airlift.error"), body: error.localizedDescription)
             }
         }
     }
