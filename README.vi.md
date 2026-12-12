@@ -1,35 +1,75 @@
 # M7C10
 
-App quản lý file và dữ liệu app cho iOS 26 và 27 của iOSVN — không cần jailbreak.
+Trình quản lý tệp, dữ liệu vùng chứa (container) và tinh chỉnh hệ thống iOS không cần jailbreak, do **iOSVN** phát triển và duy trì ([iOSVNNews/M7C10](https://github.com/iOSVNNews/M7C10)).
 
-## Tính năng
+[English](README.md) · [Ghi nhận bên thứ ba (THIRD_PARTY_NOTICES.md)](THIRD_PARTY_NOTICES.md)
 
-- Duyệt dữ liệu app khác, App Group, extension, VPN và daemon.
-- Sao lưu, khôi phục, xoá, chia sẻ dữ liệu app; sao lưu App Group.
-- Dọn cache.
-- Xem và sửa plist, hex, SQLite, văn bản, media.
-- **Bản vá** (`.3105`): thay file trong dữ liệu app, có mật khẩu tuỳ chọn; file gốc được sao lưu và khôi phục lại được.
-- **Hình nền** (`.tendies`): cài và đặt lại hình nền PosterBoard kèm làm mới tuỳ chọn hệ thống.
-- **Chủ đề bàn phím** (`.passthm`): sao lưu, áp dụng và khôi phục ảnh bàn phím gọi.
-- **Tinh chỉnh hệ thống**: MobileGestalt (Device Subtype, đổi tên máy, `CacheData` slot, trình sửa khoá `CacheExtra` kèm sao lưu gốc SHA-256), Config Tweaks (chữ màn hình khoá & Supervision) và **NeoSpring** respring không cần jailbreak.
-- **2 cơ chế truy cập**: mặc định `worse_query` (AltStore / SideStore, iOS 26.0–27.3 beta 1), tự bật **MobileHouseArrest** nếu được ký bằng Bundle ID `com.apple.mobile.MobileHouseArrest` (hỗ trợ iOS 18, 26 và 27 beta 1–4).
-- System Groups có đường dẫn InstallCoordination chỉ đọc.
-- Chia sẻ qua Wi-Fi và lệnh Phím tắt.
-- Giao diện tối kiểu GitHub, font Open Sans.
+---
 
-## iOS hỗ trợ
+## Kiến trúc & Cơ chế truy cập Sandbox
 
-**iOS 26.0 – 26.7.3** và **27.0 – 27.3 beta 1**. Không chạy trên iOS 27.3 beta 2 trở đi, hay iOS 18 trở xuống.
+M7C10 tự động chọn cơ chế vượt sandbox phù hợp nhất lúc khởi chạy thông qua `WQAccess` (`WQAccess.m`), `WQMCMBridge` và `WQHotd0gBridge`:
 
-Chủ đề bàn phím cần quyền hệ thống trên iOS 27. Mặc định dùng `TelephonyUI-10`; hãy mở bàn phím Điện thoại một lần trước khi áp dụng và tự khởi động lại thiết bị sau đó.
+| Cơ chế | iOS hỗ trợ | Cách hoạt động & Mã nguồn | Ghi chú kỹ thuật |
+| --- | --- | --- | --- |
+| **`worse_query`** | iOS `26.0 – 26.7.3`, `27.0 – 27.3 beta 1` | Cấp token sandbox container qua `wq_query` (`WQAccess.m`, `WQWorseQueryPatchedBuild` trong `WQAccessSafety.h`) | Yêu cầu ký giữ quyền App Group (`group.vn.iosvn.m7c10` bằng AltStore / SideStore). Tự động ngắt từ iOS 27.3 beta 2+. |
+| **`MobileHouseArrest`** | iOS `18.x`, `26.x`, `27 beta 1–4` | `WQMCMBridge.m` (`wq_set_mcm_hooks`) giao tiếp với `ContainerManager` | Tự kích hoạt khi ký bằng Bundle ID `com.apple.mobile.MobileHouseArrest`. Hỗ trợ thêm `System Data` và `System Groups`. |
+| **`hotd0g`** | iOS `15.0 – 27.3 (RC)` | `WQHotd0gBridge.m` (`wq_set_hotd0g_hooks`) kết nối `com.apple.siri.VoiceShortcuts.xpc` (`VCVoiceShortcutManagerXPCInterface`) để giải mã bookmark `fp:` (`0x2070`) giả mạo qua `PhotosFileProvider` & `com.apple.FileProvider.LocalStorage` (`fid=<inode>`) | Chạy song song với `worse_query` (và chạy được kể cả khi không có App Group). Mở các nhánh quyền `mobile` dưới `/private/var/mobile/Containers`, `/private/var/mobile/Media` và `/private/var/mobile/Library`. Cần có carrier FileProvider (thường từ `Mobile Documents/com~apple~CloudDocs` hoặc `Shared/AppGroup/*/File Provider Storage`). |
+| **AirLift (Lockdown / AFC Bridge)** | Tới iOS `27.2 beta 2+` (khi có pairing) | `M7CAirliftBridge.h/.m` (`vendor/AirliftFFI/ios-arm64/libairlift_ffi.a`) + `AirliftTransportService.swift` | Kiến trúc `AirliftTransportProviding` và thông báo `.m7cAirliftExternalConfigDidUpdate` cho phép ghép nối không cần LocalVPN theo cơ chế StikDebug mà không phụ thuộc app StikDebug ngoài, kèm nhập thủ công `.plist` / `.mobiledevicepairing`. |
 
-WQ Files đã có các công cụ Filza tương thích: nén, xoá an toàn và khôi phục, container app/extension/VPN, system groups, kiểm tra cập nhật và LiveContainer. Đường dẫn InstallCoordination từ [FilzaSlop](https://github.com/0xjohnnydev/FilzaSlop) được mở chỉ đọc. Xem thêm [FilzaJailedDS](https://github.com/34306/FilzaJailedDS); không tích hợp khai thác sandbox kernel của hai repo vào M7C10.
+> **Tối ưu hiệu năng & Fallback:**
+> - Khi `worse_query` đã bị vá hoặc thiếu App Group nhưng `hotd0g` hoạt động, `WQAccess.m` bỏ qua bước quét toàn bộ inode chậm chạp và liệt kê trực tiếp qua `wq_hotd0g_enumerate_dir`, dùng kiểm tra `ENOENT` thư mục cha và khóa LRU `kMaxGrants` (`192`) giải phóng `gGrantLock` trước khi chạy fallback.
+> - Nếu `Thư mục Mobile` (`/private/var/mobile`) bị chặn `opendir` ở thư mục cha nhưng các nhánh con mở được, `WQDirViewController` (`main.m`) tự dò và hiển thị các thư mục con truy cập được (`Containers`, `Library`, `Media`, ...).
 
-## Cài đặt
+---
 
-1. Tải `M7C10.ipa` ở [bản phát hành](../../releases) mới nhất.
-2. Ký bằng **AltStore** hoặc **SideStore** (giữ App Group mà app cần). Cert `.p12` wildcard không chạy.
+## Tính năng kỹ thuật chính
 
-## Giấy phép
+### Quản lý tệp & dữ liệu ứng dụng (`WQ*`)
+- **Duyệt vùng chứa & Thư mục (`main.m`, `WQAccess.m`, `WQApps.m`):** `App Data`, `App Groups`, `Extension Data`, `VPN Data`, `Internal Daemons`, `Mobile Home` (`/private/var/mobile`), `Media` (`/private/var/mobile/Media`), cùng `App Bundles` và `System Data` khi thiết bị hỗ trợ.
+- **Sao lưu & Ghi dữ liệu an toàn (`WQAccess.m`, `WQTrash.m`, `WQSQLiteSave.m`):** Sao lưu/khôi phục `App Data` và `App Groups`, dọn cache (`Cache Cleaner`), Thùng rác khôi phục tệp đã xóa (`Recently Deleted`), kiểm tra trùng khớp sau ghi bằng `fsync` + `fstat`.
+- **Trình xem & chỉnh sửa chuyên sâu:** Plist (`WQPlistEditor.m`), Hex (`WQHexViewer.m`), SQLite (`WQSQLiteViewer.m`), highlight cú pháp (`WQSyntax.m`), phát media (`WQMediaStream.m`), nén/giải nén ZIP (`WQArchive.m`), chia sẻ Wi-Fi (`WQWebServer.m`, `WQSharing.m`) và Phím tắt (`WQShortcuts.swift`).
+- **Đổi ngôn ngữ tức thì không cần thoát app (`WQLocalization.h/.m`, `Localization.swift`, `M7CHost.swift`):** Đóng gói 44 gói `.lproj` (`en`, `vi`, `zh-Hans`...); khi chọn ngôn ngữ, `WQReloadLanguage()` phát `WQLanguageDidChangeNotification`, cập nhật cả UIKit và SwiftUI (`M7CLanguageObserver`) + đổi hướng LTR/RTL ngay lập tức.
 
-GNU GPL v3.0 trở lên — xem [LICENSE](LICENSE) và [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Font Open Sans theo SIL Open Font License 1.1 (`Fonts/OFL.txt`).
+### Tinh chỉnh, Bản vá, Hình nền & AirLift (`M7C/`)
+- **Bản vá (`.3105`)** (`PatchProjectsView.swift`, `DevicePatchService.swift`): thay file vào dữ liệu app có sao lưu gốc và khôi phục an toàn.
+- **Hình nền (`.tendies`)** (`WallpaperLabView.swift`, `WallpaperInstaller.swift`, `wallpaper_zip.c`): cài/khôi phục hình nền PosterBoard.
+- **Chủ đề bàn phím gọi (`.passthm`)** (`DialerThemeView.swift`, `DialerThemeService.swift`): mặc định `TelephonyUI-10` trên iOS 27.
+- **Tinh chỉnh hệ thống (`SystemTweaksView.swift`, `SystemTweaksService.swift`, `MobileGestaltLayout.swift`, `RespringHelper.swift`):**
+  - Chỉnh MobileGestalt (`Device Subtype`, `Model Name`, `CacheData`, trình sửa `CacheExtra` có sao lưu SHA-256).
+  - Chỉnh Config Tweaks (`Lock Screen Footnote`, bật/tắt `Supervision` và tên tổ chức).
+  - Dùng chung `respringBestAvailable()` (**NeoSpring** / AirLift respring).
+- **AirLift Tweaks (`AirLiftTweaksView.swift`, `AppleWalletService.swift`, `CallRecordingSilenceService.swift`, `FeatureFlagsService.swift`):**
+  - Quản lý Pairing (`.plist`/`.mobiledevicepairing` hoặc hook không LocalVPN kiểu StikDebug), sinh token Grappa (`ALGetGrappaToken`), stream syslog & respring.
+  - **Apple Wallet:** Tùy chỉnh ảnh thẻ (`FrontFace`, `PlaceHolder`, `Preview`, `pass.json`) triển khai vào `/var/mobile/Library/Passes/Cards`.
+  - **Tắt âm báo ghi âm cuộc gọi:** Sao lưu âm gốc ở `/var/mobile/Library/CallServices/Greetings/default` theo SHA-256 và chép file im lặng trong `Resources/AirLift/`.
+  - **Feature Flags:** Quản lý `/var/preferences/FeatureFlags/Global.plist` có sao lưu & khôi phục bản gốc.
+
+---
+
+## Build, Kiểm thử & Cài đặt
+
+1. Mỗi lần đẩy code lên nhánh `main`, GitHub Actions (`macos-26`) tự động chạy toàn bộ `./tests/run_all_tests.sh` (test C/ObjC, `M7CEngineTests`, đồng bộ 44 `.lproj`, policy & kiểm tra link `arm64`) và `./build.sh` để xuất bản `M7C10.ipa` tại [Releases](https://github.com/iOSVNNews/M7C10/releases).
+2. Cài đặt bằng **AltStore** hoặc **SideStore** (giữ App Group `group.vn.iosvn.m7c10` cho `worse_query`), hoặc ký với Bundle ID `com.apple.mobile.MobileHouseArrest` để dùng `MobileHouseArrest`.
+3. Để `hotd0g` lấy được carrier FileProvider trên iOS 15–27.3 RC, thiết bị cần có sẵn mục trong `/private/var/mobile/Library/Mobile Documents` (ví dụ bật iCloud Drive / app Tệp) hoặc `File Provider Storage`.
+
+---
+
+## Ghi công các Repo nguồn & Dự án Fork (Upstream Credits)
+
+**M7C10** thuộc bản quyền phát triển của **iOSVN** ([iOSVNNews/M7C10](https://github.com/iOSVNNews/M7C10)), phát hành theo giấy phép **GNU GPL v3.0 trở lên**, được xây dựng trên nền tảng và tích hợp mã nguồn từ các dự án mã nguồn mở sau:
+
+| Dự án / Tác giả | Kho lưu trữ | Đóng góp trong M7C10 |
+| --- | --- | --- |
+| **WQ Files** — *kolbicz* | [kolbicz/WQFiles](https://github.com/kolbicz/WQFiles) | Nền tảng quản lý file/container gốc, `WQAccess` / `WQApps` / `WQTrash`, bộ trình xem/sửa file, giao diện Prism & Classic |
+| **3105** — *YangJiii* | [YangJiiii/3105](https://github.com/YangJiiii/3105) | Bộ `.3105` Patches, `.tendies` Wallpaper Lab, hệ thống giao diện tối GitHub `DesignSystem` & tích hợp SwiftUI |
+| **hotd0g** — *Simon Münch (lostfnm)* | [lostfnm/hotd0g](https://github.com/lostfnm/hotd0g) | Cơ chế vượt sandbox iOS 15.0–27.3 RC (`VoiceShortcuts.xpc` + serialize bookmark `0x2070` + `PhotosFileProvider` & `LocalStorage fid=`) |
+| **worse_query** — *Taj C (forcequit)* | [forcequitOS/worse_query](https://github.com/forcequitOS/worse_query) | Kỹ thuật lấy token vùng chứa iOS 26.0–27.3 beta 1 |
+| **EnsWilde** — *nguyenls3005-cell* | [nguyenls3005-cell/EnsWilde](https://github.com/nguyenls3005-cell/EnsWilde) | MobileGestalt / CacheExtra editor, Config Tweaks, `.passthm` Dialer Themes, bộ tinh chỉnh AirLift (Wallet, tắt âm ghi âm cuộc gọi, Feature Flags), NeoSpring (`@neonmodder123` & `@skadz108`) |
+| **FilzaSlop** — *0xjohnnydev* | [0xjohnnydev/FilzaSlop](https://github.com/0xjohnnydev/FilzaSlop) | Đường dẫn `InstallCoordination` chỉ đọc & cơ chế bridge **MobileHouseArrest** |
+| **FilzaJailedDS** — *34306* | [34306/FilzaJailedDS](https://github.com/34306/FilzaJailedDS) | Tham chiếu luồng duyệt container/Media/Mobile kiểu Filza jailed |
+| **KAMUI** — *murk-sus* | [murk-sus](https://github.com/murk-sus) | Tài liệu nghiên cứu sandbox/hệ thống được ghi công trong app |
+| **Pocket Poster / Nugget** — *leminlimez* | [leminlimez/Pocket-Poster](https://github.com/leminlimez/Pocket-Poster) | Định dạng gói hình nền `.tendies` PosterBoard |
+| **Open Sans** | SIL OFL 1.1 (`Fonts/OFL.txt`) | Bộ font hiển thị chính trong giao diện & trình xem mã |
+
+Chi tiết giấy phép và thông báo bản quyền xem tại [LICENSE](LICENSE) và [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

@@ -1,13 +1,18 @@
 # Notices
 
-M7C10 is distributed under the GNU General Public License v3.0 or later (see LICENSE). It is a modified version of, and contains code from, the following works, whose copyright notices are kept as the license requires:
+M7C10 ([https://github.com/iOSVNNews/M7C10](https://github.com/iOSVNNews/M7C10), maintained by iOSVN) is distributed under the GNU General Public License v3.0 or later (see [LICENSE](LICENSE)). It is a modified fork of, and incorporates/adapts code from, the following works, whose copyright notices are kept as their licenses require:
 
-| Work | Copyright | License |
-| --- | --- | --- |
-| WQ Files 0.9.51 | kolbicz | GPL-3.0-or-later |
-| 3105 (Patch and Wallpaper code) | YangJiii | GPL-3.0 |
-| worse_query technique | Taj C (forcequit) | GPL-3.0-or-later |
-| `.tendies` wallpaper format | leminlimez | GPL-3.0 |
-| Open Sans font | The Open Sans Project Authors | SIL Open Font License 1.1 |
+| Work | Author / Maintainer | Source | License |
+| --- | --- | --- | --- |
+| WQ Files 0.9.51 | kolbicz | https://github.com/kolbicz/WQFiles | GPL-3.0-or-later |
+| 3105 (Patch and Wallpaper code) | YangJiii | https://github.com/YangJiiii/3105 | GPL-3.0 |
+| hotd0g (`Hotd0gShim.m` / VoiceShortcuts + FileProvider escape) | Simon Münch (lostfnm) | https://github.com/lostfnm/hotd0g | GPL-3.0-or-later |
+| worse_query technique | Taj C (forcequit) | https://github.com/forcequitOS/worse_query | GPL-3.0-or-later |
+| EnsWilde (AirLift tweaks, Dialer themes, MobileGestalt/Config tweaks, NeoSpring) | nguyenls3005-cell (`@neonmodder123` & `@skadz108` for NeoSpring) | https://github.com/nguyenls3005-cell/EnsWilde | GPL-3.0-or-later |
+| FilzaSlop (`InstallCoordination` path & `MobileHouseArrest` patterns) | 0xjohnnydev | https://github.com/0xjohnnydev/FilzaSlop | Upstream source |
+| FilzaJailedDS (Filza-style jailed workflow references) | 34306 | https://github.com/34306/FilzaJailedDS | Upstream source |
+| `.tendies` wallpaper format | leminlimez | https://github.com/leminlimez/Pocket-Poster | GPL-3.0 |
+| KAMUI research credit | murk-sus | https://github.com/murk-sus | Upstream credit |
+| Open Sans font | The Open Sans Project Authors | `Fonts/OFL.txt` | SIL Open Font License 1.1 |
 
-The files changed by M7C10 are marked at their top; the full history is in this repository.
+The files changed or added by M7C10 are marked at their top; the full history is in this repository.
