@@ -171,14 +171,14 @@ struct AirLiftTweaksView: View {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 10) {
                     AppRowIcon(
-                        symbol: externalProviderName != nil ? "bolt.horizontal.circle.fill" : (pairingMetadata != nil ? "checkmark.shield.fill" : "antenna.radiowaves.left.and.right"),
-                        tint: (externalProviderName != nil || pairingMetadata != nil) ? AppTheme.ok : AppTheme.warn
+                        systemName: externalProviderName != nil ? "bolt.horizontal.circle.fill" : (pairingMetadata != nil ? "checkmark.shield.fill" : "antenna.radiowaves.left.and.right"),
+                        tint: (externalProviderName != nil || pairingMetadata != nil) ? .green : .orange
                     )
                     VStack(alignment: .leading, spacing: 2) {
                         Text(transportStatusTitle)
                             .font(.m7c(.headline))
                         Text(transportStatusSubtitle)
-                            .font(.m7c(.caption1))
+                            .font(.m7c(.caption))
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -205,7 +205,7 @@ struct AirLiftTweaksView: View {
                         }.joined(separator: "  ·  ")
                     )
                     .font(.m7c(.caption2))
-                    .foregroundStyle(AppTheme.muted)
+                    .foregroundStyle(AppTheme.textMuted)
                 }
             }
             .padding(.vertical, 2)
@@ -259,7 +259,7 @@ struct AirLiftTweaksView: View {
         Section {
             if walletCards.isEmpty {
                 HStack(spacing: 10) {
-                    AppRowIcon(symbol: "wallet.pass", tint: AppTheme.muted)
+                    AppRowIcon(systemName: "wallet.pass", tint: AppTheme.textMuted)
                     Text(language.text("m7c.airlift.wallet.empty"))
                         .font(.m7c(.subheadline))
                         .foregroundStyle(.secondary)
@@ -268,8 +268,8 @@ struct AirLiftTweaksView: View {
                 ForEach($walletCards) { $card in
                     HStack(spacing: 12) {
                         AppRowIcon(
-                            symbol: card.hasAnyImage ? "creditcard.fill" : "wallet.pass.fill",
-                            tint: card.enabled ? AppTheme.accent : AppTheme.muted
+                            systemName: card.hasAnyImage ? "creditcard.fill" : "wallet.pass.fill",
+                            tint: card.enabled ? AppTheme.accent : AppTheme.textMuted
                         )
                         VStack(alignment: .leading, spacing: 2) {
                             Text(card.name)
@@ -339,8 +339,8 @@ struct AirLiftTweaksView: View {
         Section {
             HStack(spacing: 10) {
                 AppRowIcon(
-                    symbol: callAudioStatus == .silenced ? "speaker.slash.fill" : "waveform.path.ecg",
-                    tint: callAudioStatus == .silenced ? AppTheme.ok : AppTheme.accent
+                    systemName: callAudioStatus == .silenced ? "speaker.slash.fill" : "waveform.path.ecg",
+                    tint: callAudioStatus == .silenced ? .green : AppTheme.accent
                 )
                 VStack(alignment: .leading, spacing: 2) {
                     Text(callStatusTitle)
@@ -353,7 +353,7 @@ struct AirLiftTweaksView: View {
                 Button(language.text("m7c.airlift.check")) {
                     checkCallRecordingStatus()
                 }
-                .font(.m7c(.caption1))
+                .font(.m7c(.caption))
                 .buttonStyle(.bordered)
             }
 
@@ -758,7 +758,7 @@ private struct WalletCardEditorSheet: View {
                 Section(header: Text("Card")) {
                     TextField("Name", text: $card.name)
                     Text(card.id)
-                        .font(.m7c(.caption1))
+                        .font(.m7c(.caption))
                         .foregroundStyle(.secondary)
                     Toggle("Enabled", isOn: $card.enabled)
                     Toggle("Retina (@3x)", isOn: $card.useRetina)
