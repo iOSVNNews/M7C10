@@ -33,10 +33,10 @@ private final class M7CLanguageObserver: ObservableObject {
 
 private struct M7CLanguageContainer<Content: View>: View {
     @StateObject private var observer = M7CLanguageObserver()
-    let content: () -> Content
+    let content: Content
 
     var body: some View {
-        content()
+        content
             .environment(\.appLanguage, observer.language)
     }
 }
@@ -136,9 +136,7 @@ public final class M7CHost: NSObject {
         let close: () -> Void = {
             DispatchQueue.main.async { box.controller?.dismiss(animated: true) }
         }
-        let root = M7CLanguageContainer {
-            make(close)
-        }
+        let root = M7CLanguageContainer(content: make(close))
             .font(.m7c(.body))
             .tint(AppTheme.accent)
             .preferredColorScheme(.dark)
