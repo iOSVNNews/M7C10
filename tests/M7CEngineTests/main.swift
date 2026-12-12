@@ -382,7 +382,8 @@ do {
     )
     check(try callSvc.inspectStatus() == .stock, "CallRecordingSilenceService detects stock tones")
     try callSvc.applySilence()
-    check(callSvc.hasBackup && (try callSvc.inspectStatus()) == .silenced, "CallRecordingSilenceService backs up & silences tones")
+    let silencedStatus = try callSvc.inspectStatus()
+    check(callSvc.hasBackup && silencedStatus == .silenced, "CallRecordingSilenceService backs up & silences tones")
     try callSvc.restoreOriginals()
     check(try callSvc.inspectStatus() == .stock, "CallRecordingSilenceService restores verified original tones")
 
