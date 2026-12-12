@@ -6476,8 +6476,6 @@ static NSString *m7c_tool_title(NSString *key)
         @[@"Internal Daemons", @"/private/var/mobile/Containers/Data/InternalDaemon", @"gearshape.2"],
         @[@"Mobile Home", @"/private/var/mobile", @"house.fill"],
         @[@"Media", @"/private/var/mobile/Media", @"photo.stack"],
-        @[@"Mobile Library", @"/private/var/mobile/Library", @"books.vertical"],
-        @[@"Containers", @"/private/var/mobile/Containers", @"folder.fill.badge.gearshape"],
     ] mutableCopy];
     if (wq_app_bundles_reachable())
         [locations addObject:@[@"App Bundles", @"/private/var/containers/Bundle/Application", @"app.badge"]];
@@ -6506,8 +6504,6 @@ static NSString *m7c_tool_title(NSString *key)
     if ([title isEqualToString:@"Internal Daemons"]) return @"mint";
     if ([title isEqualToString:@"Mobile Home"]) return @"sky";
     if ([title isEqualToString:@"Media"]) return @"pink";
-    if ([title isEqualToString:@"Mobile Library"]) return @"amber";
-    if ([title isEqualToString:@"Containers"]) return @"indigo";
     if ([title isEqualToString:@"App Bundles"]) return @"sky";
     if ([title isEqualToString:@"System Data"]) return @"indigo";
     return @"blue";
@@ -7396,8 +7392,6 @@ static NSString *const kWQTroubleshootingFooter =
             @[@"Internal Daemons", @"/private/var/mobile/Containers/Data/InternalDaemon", @"gearshape.2"],
             @[@"Mobile Home", @"/private/var/mobile", @"house"],
             @[@"Media", @"/private/var/mobile/Media", @"photo.stack"],
-            @[@"Mobile Library", @"/private/var/mobile/Library", @"books.vertical"],
-            @[@"Containers", @"/private/var/mobile/Containers", @"folder"],
         ];
         // Bundle containers open on some iOS versions only (found by the
         // startup check); System Data on iOS 27.

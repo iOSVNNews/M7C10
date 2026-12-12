@@ -3,8 +3,8 @@
 //  M7C10
 //
 //  Adapted from lostfnm/hotd0g (https://github.com/lostfnm/hotd0g),
-//  with negative caching, parent openability fast-paths, and non-blocking
-//  cached status so directory scans stay fast on real devices.
+//  with byte-exact bookmark serialization (BMRead32/BMEmit/RebuildWithKey),
+//  negative caching, and non-blocking UI status.
 //
 //  GPL-3.0-or-later.
 //
@@ -149,7 +149,8 @@ static BOOL wq_hd_connect(void)
         replied = YES;
         dispatch_semaphore_signal(sem);
     }];
-    if (dispatch_semaphore_wait(sem, dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2500 * NSEC_PER_MSEC))) != 0 || !replied) {
+    if (dispatch_semaphore_wait(sem, dispatch_time(DISPATCH_TIME_NOW, (int64_t)(3000 * NSEC_PER_MSEC))) != 0 || !replied) {
+        wq_log(@"hotd0g: VoiceShortcuts XPC did not reply within 3s");
         gHDConn = nil;
         gHDProxy = nil;
         [gHDLock unlock];
@@ -202,164 +203,211 @@ static int64_t wq_hd_consume_scope(NSData *scope)
     return sandbox_extension_consume((const char *)nul.bytes);
 }
 
-#pragma mark - Binary bookmark parser & rebuilder (fp:/<blob>/... key 0x2070)
+#pragma mark - Exact Bookmark Blob Serializer (from hotd0g Hotd0gShim.m)
 
-static uint32_t wq_bm_u32(NSData *d, NSUInteger off, BOOL *ok)
+static uint32_t wq_bm_read32(NSData *d, NSUInteger off, BOOL *ok)
 {
-    if (!ok || !*ok || off + 4 > d.length) {
-        if (ok) *ok = NO;
-        return 0;
-    }
+    if (off + 4 > d.length) { *ok = NO; return 0; }
     uint32_t v = 0;
     [d getBytes:&v range:NSMakeRange(off, 4)];
-    return v;
+    return OSSwapLittleToHostInt32(v);
 }
 
-static uint64_t wq_bm_u64(NSData *d, NSUInteger off, BOOL *ok)
-{
-    if (!ok || !*ok || off + 8 > d.length) {
-        if (ok) *ok = NO;
-        return 0;
-    }
-    uint64_t v = 0;
-    [d getBytes:&v range:NSMakeRange(off, 8)];
-    return v;
-}
-
-static NSData *_Nullable wq_bm_record_for_key(NSData *bm, uint32_t targetKey, uint32_t *_Nullable outType)
+static uint32_t wq_bm_key_offset(NSData *bm, NSUInteger hdr, uint32_t key)
 {
     BOOL ok = YES;
-    uint32_t hdr = wq_bm_u32(bm, 12, &ok);
-    if (!ok || hdr < 16 || hdr > bm.length) return nil;
-    uint32_t tocOff = wq_bm_u32(bm, hdr, &ok);
-    for (int guard = 0; tocOff && ok && guard < 8; guard++) {
+    uint32_t tocOff = wq_bm_read32(bm, hdr, &ok);
+    int guard = 0;
+    while (tocOff && ok && guard++ < 8) {
         NSUInteger t = hdr + tocOff;
-        uint32_t next = wq_bm_u32(bm, t + 12, &ok);
-        uint32_t count = wq_bm_u32(bm, t + 16, &ok);
-        if (!ok || count > 256) return nil;
+        uint32_t next  = wq_bm_read32(bm, t + 12, &ok);
+        uint32_t count = wq_bm_read32(bm, t + 16, &ok);
+        if (!ok || count > 256) break;
         for (uint32_t i = 0; i < count; i++) {
             NSUInteger e = t + 20 + i * 12;
-            uint32_t key = wq_bm_u32(bm, e, &ok);
-            uint32_t valOff = wq_bm_u32(bm, e + 4, &ok);
-            if (!ok) return nil;
-            if (key == targetKey) {
-                NSUInteger r = hdr + valOff;
-                uint32_t len = wq_bm_u32(bm, r, &ok);
-                uint32_t type = wq_bm_u32(bm, r + 4, &ok);
-                if (!ok || r + 8 + len > bm.length) return nil;
-                if (outType) *outType = type;
-                return [bm subdataWithRange:NSMakeRange(r + 8, len)];
-            }
+            uint32_t k = wq_bm_read32(bm, e, &ok);
+            uint32_t o = wq_bm_read32(bm, e + 4, &ok);
+            if (!ok) break;
+            if (k == key) return o;
         }
         tocOff = next;
     }
-    return nil;
+    return UINT32_MAX;
 }
 
-static void wq_bm_append_u32(NSMutableData *m, uint32_t v) { [m appendBytes:&v length:4]; }
-
-static void wq_bm_pad4(NSMutableData *m)
+static uint32_t wq_bm_append(NSMutableData *body, uint32_t type, const void *data, uint32_t len)
 {
-    while (m.length & 3) {
-        uint8_t z = 0;
-        [m appendBytes:&z length:1];
-    }
+    while (body.length % 4) { uint8_t z = 0; [body appendBytes:&z length:1]; }
+    uint32_t off = (uint32_t)body.length;
+    uint32_t l = OSSwapHostToLittleInt32(len);
+    uint32_t t = OSSwapHostToLittleInt32(type);
+    [body appendBytes:&l length:4];
+    [body appendBytes:&t length:4];
+    if (len) [body appendBytes:data length:len];
+    while (body.length % 4) { uint8_t z = 0; [body appendBytes:&z length:1]; }
+    return off;
 }
 
-typedef struct {
-    uint32_t key;
-    uint32_t flags;
-    uint32_t type;
-    uint32_t oldOff;
-    uint32_t newOff;
-} WQBMEntry;
+static uint32_t wq_bm_emit(NSData *src, NSUInteger hdr, uint32_t oldOff,
+                           NSMutableData *body, NSMutableDictionary *memo,
+                           uint32_t leafOldOff, NSData *leafReplacement,
+                           uint32_t leafType, BOOL *bad)
+{
+    if (*bad) return 0;
+    if (oldOff == leafOldOff && leafReplacement) {
+        return wq_bm_append(body, leafType, leafReplacement.bytes, (uint32_t)leafReplacement.length);
+    }
+    NSNumber *seen = memo[@(oldOff)];
+    if (seen) return seen.unsignedIntValue;
 
-static NSData *_Nullable wq_bm_rebuild_key(NSData *src, uint32_t key, NSData *newRec, uint32_t newType)
+    BOOL ok = YES;
+    NSUInteger base = hdr + oldOff;
+    uint32_t len  = wq_bm_read32(src, base, &ok);
+    uint32_t type = wq_bm_read32(src, base + 4, &ok);
+    if (!ok || base + 8 + len > src.length) { *bad = YES; return 0; }
+
+    uint32_t newOff;
+    if (type == 0x0601) {
+        NSMutableArray *children = [NSMutableArray array];
+        for (uint32_t i = 0; i + 4 <= len; i += 4) {
+            uint32_t c = wq_bm_read32(src, base + 8 + i, &ok);
+            if (!ok) { *bad = YES; return 0; }
+            [children addObject:@(wq_bm_emit(src, hdr, c, body, memo, leafOldOff, leafReplacement, leafType, bad))];
+            if (*bad) return 0;
+        }
+        NSMutableData *offs = [NSMutableData data];
+        for (NSNumber *n in children) {
+            uint32_t v = OSSwapHostToLittleInt32(n.unsignedIntValue);
+            [offs appendBytes:&v length:4];
+        }
+        newOff = wq_bm_append(body, 0x0601, offs.bytes, (uint32_t)offs.length);
+    } else {
+        newOff = wq_bm_append(body, type, (const uint8_t *)src.bytes + base + 8, len);
+    }
+    memo[@(oldOff)] = @(newOff);
+    return newOff;
+}
+
+static NSData *_Nullable wq_bm_record_for(NSData *bm, uint32_t key)
 {
     BOOL ok = YES;
-    uint32_t hdr = wq_bm_u32(src, 12, &ok);
-    if (!ok || hdr < 48 || hdr > src.length) return nil;
+    uint32_t hdr = wq_bm_read32(bm, 12, &ok);
+    if (!ok) return nil;
+    uint32_t off = wq_bm_key_offset(bm, hdr, key);
+    if (off == UINT32_MAX) return nil;
+    NSUInteger base = hdr + off;
+    uint32_t len  = wq_bm_read32(bm, base, &ok);
+    if (!ok || base + 8 + len > bm.length) return nil;
+    return [bm subdataWithRange:NSMakeRange(base + 8, len)];
+}
 
-    NSMutableArray<NSValue *> *entries = [NSMutableArray array];
-    NSMutableArray<NSData *> *recData = [NSMutableArray array];
-    NSMutableDictionary<NSNumber *, NSNumber *> *byOldOff = [NSMutableDictionary dictionary];
+static NSData *_Nullable wq_bm_rebuild_with_key(NSData *src, uint32_t key, NSData *newRec, uint32_t newType)
+{
+    BOOL ok = YES;
+    uint32_t hdr = wq_bm_read32(src, 12, &ok);
+    if (!ok || hdr < 16 || hdr > src.length) return nil;
+    uint32_t targetOff = wq_bm_key_offset(src, hdr, key);
 
-    uint32_t firstTocOff = wq_bm_u32(src, hdr, &ok);
-    uint32_t tocLevel = wq_bm_u32(src, hdr + firstTocOff + 4, &ok);
-    uint32_t tocData = firstTocOff;
+    NSMutableArray *tocIDs = [NSMutableArray array];
+    NSMutableArray *tocEntries = [NSMutableArray array];
+    uint32_t tocOff = wq_bm_read32(src, hdr, &ok);
     int guard = 0;
-    while (tocData && ok && guard++ < 8) {
-        NSUInteger t = hdr + tocData;
-        uint32_t next = wq_bm_u32(src, t + 12, &ok);
-        uint32_t count = wq_bm_u32(src, t + 16, &ok);
+    while (tocOff && ok && guard++ < 8) {
+        NSUInteger t = hdr + tocOff;
+        uint32_t tid = wq_bm_read32(src, t + 8, &ok);
+        uint32_t next = wq_bm_read32(src, t + 12, &ok);
+        uint32_t count = wq_bm_read32(src, t + 16, &ok);
         if (!ok || count > 256) return nil;
+        NSMutableArray *ents = [NSMutableArray array];
         for (uint32_t i = 0; i < count; i++) {
             NSUInteger e = t + 20 + i * 12;
-            WQBMEntry item = {0};
-            item.key = wq_bm_u32(src, e, &ok);
-            item.oldOff = wq_bm_u32(src, e + 4, &ok);
-            item.flags = wq_bm_u32(src, e + 8, &ok);
+            uint32_t k = wq_bm_read32(src, e, &ok);
+            uint32_t o = wq_bm_read32(src, e + 4, &ok);
             if (!ok) return nil;
-
-            NSData *raw = nil;
-            if (item.key == key) {
-                item.type = newType;
-                raw = newRec;
-            } else {
-                NSUInteger r = hdr + item.oldOff;
-                uint32_t rlen = wq_bm_u32(src, r, &ok);
-                item.type = wq_bm_u32(src, r + 4, &ok);
-                if (!ok || r + 8 + rlen > src.length) return nil;
-                raw = [src subdataWithRange:NSMakeRange(r + 8, rlen)];
-            }
-            [entries addObject:[NSValue valueWithBytes:&item objCType:@encode(WQBMEntry)]];
-            [recData addObject:raw];
+            [ents addObject:@[@(k), @(o)]];
         }
-        tocData = next;
+        [tocIDs addObject:@(tid)];
+        [tocEntries addObject:ents];
+        tocOff = next;
+    }
+    if (!tocIDs.count) return nil;
+    if (targetOff == UINT32_MAX && newRec) {
+        NSMutableArray *primary = tocEntries[0];
+        if (primary.count >= 256) return nil;
+        [primary addObject:@[@(key), @(UINT32_MAX)]];
     }
 
-    NSMutableData *out = [NSMutableData dataWithData:[src subdataWithRange:NSMakeRange(0, hdr + 4)]];
-    NSUInteger count = entries.count;
-    WQBMEntry *items = calloc(count ?: 1, sizeof(WQBMEntry));
-    if (!items) return nil;
-
-    for (NSUInteger i = 0; i < count; i++) {
-        [entries[i] getValue:&items[i]];
-        NSNumber *kOld = @(items[i].oldOff);
-        if (items[i].key != key && byOldOff[kOld]) {
-            items[i].newOff = byOldOff[kOld].unsignedIntValue;
-            continue;
+    NSMutableData *body = [NSMutableData data];
+    uint32_t zero = 0;
+    [body appendBytes:&zero length:4];
+    NSMutableDictionary *memo = [NSMutableDictionary dictionary];
+    BOOL bad = NO;
+    NSMutableArray *newEntries = [NSMutableArray array];
+    for (NSArray *ents in tocEntries) {
+        NSMutableArray *ne = [NSMutableArray array];
+        for (NSArray *kv in ents) {
+            uint32_t k = [kv[0] unsignedIntValue];
+            uint32_t o = [kv[1] unsignedIntValue];
+            uint32_t n = wq_bm_emit(src, hdr, o, body, memo,
+                                    newRec ? targetOff : UINT32_MAX, newRec, newType, &bad);
+            if (bad) return nil;
+            [ne addObject:@[@(k), @(n)]];
         }
-        items[i].newOff = (uint32_t)(out.length - hdr);
-        if (items[i].key != key) byOldOff[kOld] = @(items[i].newOff);
-        NSData *rd = recData[i];
-        wq_bm_append_u32(out, (uint32_t)rd.length);
-        wq_bm_append_u32(out, items[i].type);
-        [out appendData:rd];
-        wq_bm_pad4(out);
+        [newEntries addObject:ne];
     }
 
-    uint32_t tocOff = (uint32_t)(out.length - hdr);
-    wq_bm_append_u32(out, (uint32_t)(20 + count * 12));
-    wq_bm_append_u32(out, tocLevel);
-    wq_bm_append_u32(out, 0xFFFFFFFEu);
-    wq_bm_append_u32(out, 0);
-    wq_bm_append_u32(out, (uint32_t)count);
-    for (NSUInteger i = 0; i < count; i++) {
-        wq_bm_append_u32(out, items[i].key);
-        wq_bm_append_u32(out, items[i].newOff);
-        wq_bm_append_u32(out, items[i].flags);
+    NSMutableArray *tocOffsets = [NSMutableArray array];
+    for (NSUInteger i = 0; i < newEntries.count; i++) {
+        while (body.length % 4) { uint8_t z = 0; [body appendBytes:&z length:1]; }
+        [tocOffsets addObject:@(body.length)];
+        NSArray *ne = newEntries[i];
+        uint32_t count = (uint32_t)ne.count;
+        uint32_t size = 20 + count * 12 - 8;
+        uint32_t magic = 0xfffffffeU;
+        uint32_t tid = [tocIDs[i] unsignedIntValue];
+        uint32_t next = 0;
+        uint32_t v;
+        v = OSSwapHostToLittleInt32(size);  [body appendBytes:&v length:4];
+        v = OSSwapHostToLittleInt32(magic); [body appendBytes:&v length:4];
+        v = OSSwapHostToLittleInt32(tid);   [body appendBytes:&v length:4];
+        v = OSSwapHostToLittleInt32(next);  [body appendBytes:&v length:4];
+        v = OSSwapHostToLittleInt32(count); [body appendBytes:&v length:4];
+        for (NSArray *kv in ne) {
+            v = OSSwapHostToLittleInt32([kv[0] unsignedIntValue]); [body appendBytes:&v length:4];
+            v = OSSwapHostToLittleInt32([kv[1] unsignedIntValue]); [body appendBytes:&v length:4];
+            v = 0; [body appendBytes:&v length:4];
+        }
     }
-    free(items);
+    for (NSUInteger i = 0; i + 1 < tocOffsets.count; i++) {
+        uint32_t nextOff = OSSwapHostToLittleInt32([tocOffsets[i + 1] unsignedIntValue]);
+        [body replaceBytesInRange:NSMakeRange([tocOffsets[i] unsignedIntValue] + 12, 4)
+                        withBytes:&nextOff length:4];
+    }
+    uint32_t firstTOC = OSSwapHostToLittleInt32([tocOffsets[0] unsignedIntValue]);
+    [body replaceBytesInRange:NSMakeRange(0, 4) withBytes:&firstTOC length:4];
 
-    uint32_t totalLen = (uint32_t)out.length;
-    [out replaceBytesInRange:NSMakeRange(8, 4) withBytes:&totalLen];
-    [out replaceBytesInRange:NSMakeRange(hdr, 4) withBytes:&tocOff];
-    if (wq_bm_u64(src, 16, &ok) != 0) {
-        uint64_t zero = 0;
-        [out replaceBytesInRange:NSMakeRange(16, 8) withBytes:&zero];
+    NSMutableData *outBM = [NSMutableData dataWithBytes:src.bytes length:hdr];
+    [outBM appendData:body];
+    uint32_t total = OSSwapHostToLittleInt32((uint32_t)outBM.length);
+    [outBM replaceBytesInRange:NSMakeRange(4, 4) withBytes:&total length:4];
+    return outBM;
+}
+
+static BOOL wq_hd_extract_carrier(NSString *path, NSData **outBM, NSString **outBlob)
+{
+    NSData *bm = [[NSURL fileURLWithPath:path] bookmarkDataWithOptions:0
+                                        includingResourceValuesForKeys:nil
+                                                         relativeToURL:nil
+                                                                 error:nil];
+    NSData *rec = bm.length ? wq_bm_record_for(bm, 0x2070) : nil;
+    NSString *fpid = rec.length ? [[NSString alloc] initWithData:rec encoding:NSUTF8StringEncoding] : nil;
+    NSArray<NSString *> *parts = [fpid componentsSeparatedByString:@"/"];
+    if (parts.count >= 4 && [parts[1] length] > 0) {
+        if (outBM) *outBM = bm;
+        if (outBlob) *outBlob = parts[1];
+        return YES;
     }
-    return out;
+    return NO;
 }
 
 static BOOL wq_hd_ensure_carrier(NSData **outBM, NSString **outBlob)
@@ -379,26 +427,29 @@ static BOOL wq_hd_ensure_carrier(NSData **outBM, NSString **outBlob)
     NSData *docsBM = [docsURL bookmarkDataWithOptions:0 includingResourceValuesForKeys:nil relativeToURL:nil error:nil];
     if (docsBM.length) {
         NSData *docsScope = nil;
-        if (wq_hd_resolve_bookmark(docsBM, NULL, &docsScope, 2.5)) {
+        if (wq_hd_resolve_bookmark(docsBM, NULL, &docsScope, 3.0)) {
             (void)wq_hd_consume_scope(docsScope);
         }
     }
 
-    NSString *carrierPath = @"/private/var/mobile/Library/Mobile Documents/com~apple~CloudDocs";
-    NSData *bm = [[NSURL fileURLWithPath:carrierPath] bookmarkDataWithOptions:0
-                                              includingResourceValuesForKeys:nil
-                                                               relativeToURL:nil
-                                                                       error:nil];
-    NSData *rec = bm.length ? wq_bm_record_for_key(bm, 0x2070, NULL) : nil;
-    NSString *fpid = rec.length ? [[NSString alloc] initWithData:rec encoding:NSUTF8StringEncoding] : nil;
-    NSArray<NSString *> *parts = [fpid componentsSeparatedByString:@"/"];
-    if (parts.count < 4 || ![parts[1] length]) {
+    NSData *bm = nil;
+    NSString *blob = nil;
+    if (!wq_hd_extract_carrier(@"/private/var/mobile/Library/Mobile Documents/com~apple~CloudDocs", &bm, &blob)) {
+        NSArray<NSString *> *entries = [NSFileManager.defaultManager contentsOfDirectoryAtPath:docs error:nil];
+        for (NSString *entry in entries) {
+            if (wq_hd_extract_carrier([docs stringByAppendingPathComponent:entry], &bm, &blob)) {
+                break;
+            }
+        }
+    }
+    if (!bm || !blob.length) {
+        wq_log(@"hotd0g: failed to acquire FileProvider carrier bookmark in Mobile Documents");
         return NO;
     }
 
     [gHDLock lock];
     gHDCarrierBM = bm;
-    gHDCarrierBlob = parts[1];
+    gHDCarrierBlob = blob;
     if (outBM) *outBM = gHDCarrierBM;
     if (outBlob) *outBlob = gHDCarrierBlob;
     [gHDLock unlock];
@@ -412,12 +463,12 @@ static BOOL wq_hd_probe_provider(NSString *provider, NSString *domain, NSString 
     if (!wq_hd_ensure_carrier(&bm, &blob)) return NO;
 
     NSString *fpid = [NSString stringWithFormat:@"fp:/%@/%@/%@/%@", blob, provider, domain ?: @"", item];
-    NSData *forged = wq_bm_rebuild_key(bm, 0x2070, [fpid dataUsingEncoding:NSUTF8StringEncoding], 0x0101);
+    NSData *forged = wq_bm_rebuild_with_key(bm, 0x2070, [fpid dataUsingEncoding:NSUTF8StringEncoding], 0x0101);
     if (!forged.length) return NO;
 
     NSString *url = nil;
     NSData *scope = nil;
-    if (!wq_hd_resolve_bookmark(forged, &url, &scope, 2.0)) {
+    if (!wq_hd_resolve_bookmark(forged, &url, &scope, 3.0)) {
         return NO;
     }
     if (wq_hd_consume_scope(scope) < 0) return NO;
@@ -441,6 +492,19 @@ static BOOL wq_hd_verify_openable(NSString *canonical)
     if (fd < 0) return NO;
     close(fd);
     return YES;
+}
+
+static BOOL wq_hd_try_plain_bookmark(NSString *canonical)
+{
+    NSData *bm = [[NSURL fileURLWithPath:canonical] bookmarkDataWithOptions:0
+                                            includingResourceValuesForKeys:nil
+                                                             relativeToURL:nil
+                                                                     error:nil];
+    if (!bm.length) return NO;
+    NSData *scope = nil;
+    if (!wq_hd_resolve_bookmark(bm, NULL, &scope, 3.0)) return NO;
+    if (wq_hd_consume_scope(scope) < 0) return NO;
+    return wq_hd_verify_openable(canonical);
 }
 
 static BOOL wq_hd_try_photos_route(NSString *canonical)
@@ -472,7 +536,9 @@ static BOOL wq_hd_try_photos_route(NSString *canonical)
 
 static unsigned long long wq_hd_walk_inode(NSString *canonical)
 {
-    if (![canonical hasPrefix:@"/private/var/mobile/Library"]) return 0;
+    if (!wq_hd_is_supported_path(canonical)) {
+        return 0;
+    }
 
     [gHDLock lock];
     NSNumber *cachedIno = gHDKnownInodes[canonical];
@@ -509,6 +575,7 @@ static unsigned long long wq_hd_walk_inode(NSString *canonical)
         }
     }
     if (!rootIno) return 0;
+    if ([canonical isEqualToString:@"/private/var/mobile"]) return rootIno;
 
     NSArray<NSString *> *comps = canonical.pathComponents; // "/", "private", "var", "mobile", ...
     if (comps.count < 4) return 0;
@@ -528,7 +595,6 @@ static unsigned long long wq_hd_walk_inode(NSString *canonical)
             continue;
         }
 
-        // Fast stat if kernel already exposes this child without another XPC call.
         struct stat childStat = {0};
         if (lstat(nextPath.fileSystemRepresentation, &childStat) == 0 && childStat.st_ino > 0) {
             curIno = childStat.st_ino;
@@ -567,8 +633,7 @@ static unsigned long long wq_hd_walk_inode(NSString *canonical)
 
 static BOOL wq_hd_try_fid_route(NSString *canonical)
 {
-    if (![canonical isEqualToString:@"/private/var/mobile"]
-        && ![canonical hasPrefix:@"/private/var/mobile/Library"]) {
+    if (!wq_hd_is_supported_path(canonical)) {
         return NO;
     }
     unsigned long long ino = 0;
@@ -601,7 +666,6 @@ BOOL wq_hotd0g_is_available(void)
     if (cached != 0) {
         return cached == 1;
     }
-    // Never block the UI main thread on initial XPC discovery.
     if ([NSThread isMainThread]) {
         return NO;
     }
@@ -609,9 +673,7 @@ BOOL wq_hotd0g_is_available(void)
     wq_hd_init_state();
     BOOL ok = wq_hd_connect() && wq_hd_ensure_carrier(NULL, NULL);
     atomic_store(&gHDAtomicStatus, ok ? 1 : -1);
-    if (ok) {
-        wq_log(@"access: hotd0g (VoiceShortcuts + FileProvider) active");
-    }
+    wq_log(@"hotd0g: availability probe -> %@", ok ? @"active" : @"unavailable");
     return ok;
 #else
     return NO;
@@ -626,8 +688,6 @@ BOOL wq_hotd0g_grant_path(NSString *path)
         return NO;
     }
 
-    // Fast path: if parent is already openable and target is truly absent (ENOENT),
-    // skip XPC immediately rather than issuing a slow doomed lookup.
     struct stat st = {0};
     if (lstat(canonical.fileSystemRepresentation, &st) != 0 && errno == ENOENT) {
         NSString *parent = canonical.stringByDeletingLastPathComponent;
@@ -636,7 +696,6 @@ BOOL wq_hotd0g_grant_path(NSString *path)
         }
     }
 
-    // If a parent container grant already allows opening this path directly, zero XPC needed.
     if (wq_hd_verify_openable(canonical)) {
         return YES;
     }
@@ -661,7 +720,9 @@ BOOL wq_hotd0g_grant_path(NSString *path)
         return NO;
     }
 
-    if (wq_hd_try_photos_route(canonical) || wq_hd_try_fid_route(canonical)) {
+    if (wq_hd_try_photos_route(canonical)
+        || wq_hd_try_fid_route(canonical)
+        || wq_hd_try_plain_bookmark(canonical)) {
         atomic_store(&gHDAtomicStatus, 1);
         [gHDLock lock];
         if (gHDGrantedPaths.count >= 1024) [gHDGrantedPaths removeAllObjects];
