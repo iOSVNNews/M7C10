@@ -70,16 +70,13 @@ static NSData *_Nullable m7c_copy_macho_section(const struct mach_header_64 *hea
                                                  const char *sectionName,
                                                  uint64_t *_Nullable outAddress)
 {
+    (void)slide;
     if (!header || !segmentName || !sectionName) return nil;
-    const struct section_64 *section = getsectbynamefromheader_64(header, segmentName, sectionName);
-    if (!section || section->size == 0 || section->size > 32ULL * 1024ULL * 1024ULL) return nil;
-    uintptr_t baseAddr = (uintptr_t)section->addr;
-    uintptr_t vmSlide = (uintptr_t)slide;
-    if (vmSlide > UINTPTR_MAX - baseAddr) return nil;
-    uintptr_t start = baseAddr + vmSlide;
-    if (start == 0 || (uint64_t)section->size > (uint64_t)(UINTPTR_MAX - start)) return nil;
-    if (outAddress) *outAddress = (uint64_t)start;
-    return [NSData dataWithBytes:(const void *)start length:(NSUInteger)section->size];
+    unsigned long size = 0;
+    const uint8_t *start = getsectiondata(header, segmentName, sectionName, &size);
+    if (!start || size == 0 || (uint64_t)size > 32ULL * 1024ULL * 1024ULL) return nil;
+    if (outAddress) *outAddress = (uint64_t)(uintptr_t)start;
+    return [NSData dataWithBytes:start length:(NSUInteger)size];
 }
 #endif
 

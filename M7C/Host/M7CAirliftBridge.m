@@ -29,8 +29,7 @@ static NSError *M7CAirliftMakeError(int32_t code, char * _Nullable rawError, NSS
                            userInfo:@{ NSLocalizedDescriptionKey: message }];
 }
 
-static void M7CAirliftLogTrampoline(void *ctx, uint8_t level, const char *msg) {
-    (void)level;
+static void M7CAirliftLogTrampoline(void *ctx, const char *msg) {
     if (!ctx || !msg) return;
     void (^handler)(NSString *) = (__bridge void (^)(NSString *))ctx;
     NSString *line = [NSString stringWithUTF8String:msg];

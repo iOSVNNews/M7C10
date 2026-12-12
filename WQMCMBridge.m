@@ -145,6 +145,7 @@ static BOOL wq_mcm_safe_identifier(NSString *identifier)
 }
 
 @interface WQMCMLease : NSObject {
+@public
     void *_query;
     void *_activation;
 }
