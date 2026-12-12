@@ -15,11 +15,13 @@ M7C10 automatically selects the best available non-jailbreak access mechanism at
 | **`worse_query`** | iOS `26.0 – 26.7.3`, `27.0 – 27.3 beta 1` | Exploits App Group sandbox query flags (`wq_query` / `WQWorseQueryPatchedBuild` in `WQAccess.m` & `WQAccessSafety.h`) | Requires App Group entitlement (`group.vn.iosvn.m7c10`) preserved during signing (AltStore / SideStore). Disabled automatically on iOS 27.3 beta 2+. |
 | **`MobileHouseArrest`** | iOS `26.x`, `27 beta 1–4` in this IPA | `WQMCMBridge.m` (`wq_set_mcm_hooks`) querying `ContainerManager` | Activates when signed with bundle ID `com.apple.mobile.MobileHouseArrest` (`wq_mcm_is_mobile_house_arrest`). The bridge code also supports older iOS releases, but this IPA requires iOS 26. Covers System Data & System Groups as well as App containers. |
 | **`hotd0g` / `blobswap`** | iOS `15.0 – 27.3` | `WQHotd0gBridge.m` (`wq_set_hotd0g_hooks`) connecting to `com.apple.siri.VoiceShortcuts.xpc` (`VCVoiceShortcutManagerXPCInterface`) to resolve forged `fp:` (`0x2070`) FileProvider bookmarks (`PhotosFileProvider` traversal + `com.apple.FileProvider.LocalStorage` `fid=<inode>` fallback) | Works alongside `worse_query` (and without an App Group). Unlocks `/private/var/mobile/Containers`, `/private/var/mobile/Media`, and `/private/var/mobile/Library` mobile-owned paths. Requires a FileProvider carrier bookmark (`Mobile Documents/com~apple~CloudDocs` or `File Provider Storage`) and a signing certificate with `com.apple.developer.siri` (free AltStore/SideStore certs without Siri entitlement fail with XPC `NSCocoaErrorDomain 4097`). |
-| **AirLift (Hostless Lockdown/AFC Bridge)** | Up to iOS `27.2 beta 2+` (with pairing) | `M7CAirliftBridge.h/.m` (`vendor/AirliftFFI/ios-arm64/libairlift_ffi.a`) + `AirliftTransportService.swift` | Pluggable pairing transport (`AirliftTransportProviding` / `.m7cAirliftExternalConfigDidUpdate` hook) designed for LocalVPN-free StikDebug-style pairing workflows without depending on the external StikDebug app, plus manual `.plist` / `.mobiledevicepairing` import. |
+| **AirLift (Lockdown / AFC Bridge)** | In-app pairing requires iOS `27+`; device services are OS-dependent | `M7CAirliftBridge.h/.m` (`vendor/AirliftFFI/ios-arm64/libairlift_ffi.a`) + `AirliftTransportService.swift` | Runs the existing AirliftFFI RemotePairing host in-app over Local Network, without Local VPN. The resulting file is saved to AirLift's managed location; manual `.plist` / `.mobiledevicepairing` import is also supported. A pairing file does not grant root or guarantee every service/path is available. |
 
 ## iOS Support, Screenshots & Access Limits
 
-The current IPA requires iOS 26.0 or later. The access backends target iOS 26.0–26.7.3 and iOS 27.0–27.3 beta 1; direct in-app pairing requires iOS 27 or later. `worse_query` is not supported on iOS 27.3 beta 2 or later.
+The current IPA requires iOS 26.0 or later. The documented access backends target iOS 26.0–26.7.3 and iOS 27.0–27.3 beta 1; direct in-app pairing requires iOS 27 or later. `worse_query` is not supported on iOS 27.3 beta 2 or later. These ranges depend on signing entitlements and the exact iOS build; compatibility outside them is unverified. The screenshots below show browsing on iOS 27.2.1.
+
+M7C10 can browse app containers and, when the matching backend and signing requirements are met, some App Groups and mobile-owned paths such as parts of `/private/var/mobile/Library`, `/Media`, and `/Containers`. This is not root access or unrestricted access to the whole filesystem. A listed directory does not guarantee every child can be read or changed; some system areas are read-only or remain blocked. `worse_query` requires the App Group entitlement, `hotd0g` requires a Siri-enabled signature and a File Provider carrier, and `MobileHouseArrest` requires its supported bundle ID/profile. AirLift requires pairing and compatible device services; pairing alone does not create a tunnel or elevate privileges.
 
 These screenshots show M7C10 1.1.0 (2) browsing `/private/var/mobile/Library` on an iPhone 17 Pro Max (`iPhone18,2`) running iOS 27.2.1 (24B156). They document that path on this device; they do not mean every listed folder can be read or changed.
 
@@ -31,7 +33,7 @@ These screenshots show M7C10 1.1.0 (2) browsing `/private/var/mobile/Library` on
 
 1. Open **Tools → Pairing File** or **Tools → AirLift → Pairing & Transport → Create Pairing File**. Allow **Local Network** access if iOS asks.
 2. When M7C10 shows a code, open **Settings → Privacy & Security → Developer Mode**. Enable Developer Mode and restart if prompted, then choose **Pair with M7C10** and enter the code.
-3. Return to M7C10 after pairing completes. It stores the file in protected app data. Tap **Export Pairing File** to save it to Files, then import that file from AirLift.
+3. Return to M7C10 after pairing completes. The protected file is saved in AirLift's managed pairing location and is ready to use there. **Export Pairing File** is optional if you also need a copy in Files.
 
 Direct pairing requires iOS 27 or later and Local Network access; it does not use a Local VPN. Keep M7C10 open while pairing is active. The pairing file contains device credentials, so only share it with an app you trust. Changing or resetting the passcode can invalidate it. Creating the file does not establish an RSD tunnel or grant root access.
 
@@ -62,7 +64,7 @@ In M7C10, browse to a folder the app can read and open the `.bundle` directory. 
   - Configuration Profiles (`Lock Screen Footnote`, `Supervision` toggle + Organization Name).
   - Unified **NeoSpring** / AirLift `respringBestAvailable()` helper (`RespringHelper.swift`).
 - **AirLift Tweaks (`AirLiftTweaksView.swift`, `AppleWalletService.swift`, `CallRecordingSilenceService.swift`, `FeatureFlagsService.swift`):**
-  - Pairing Manager (`AirliftTransportService.swift`) with manual `.plist`/`.mobiledevicepairing` import + pluggable no-LocalVPN StikDebug-style hook, Grappa token generation (`ALGetGrappaToken`), and syslog/respring diagnostics.
+  - Pairing Manager (`PairingFileView.swift`, `AirliftTransportService.swift`) with in-app RemotePairing through AirliftFFI, automatic save to AirLift's managed location, optional export, manual `.plist`/`.mobiledevicepairing` import, Grappa token generation (`ALGetGrappaToken`), and syslog/respring diagnostics.
   - **Apple Wallet (`AppleWalletService.swift`):** Custom card artwork (`FrontFace`, `PlaceHolder`, `Preview`, retina toggle, `pass.json`) deployed to `/var/mobile/Library/Passes/Cards`.
   - **Silence Call Recording (`CallRecordingSilenceService.swift`):** Backs up original tones from `/var/mobile/Library/CallServices/Greetings/default` with SHA-256 manifests and deploys silent `.caf`/`.m4a` tones (`Resources/AirLift/`).
   - **Feature Flags (`FeatureFlagsService.swift`):** Curated + custom `/var/preferences/FeatureFlags/Global.plist` manager with safe backup/restore.
@@ -80,8 +82,7 @@ M7C10/
 ├── WQLocalization.{h,m}        # Dynamic runtime localization reload + 44 .lproj tables
 ├── M7C/
 │   ├── Engine/                 # Swift services (AirLift, Wallet, CallSilence, FeatureFlags, Tweaks, Patch, Wallpaper, Dialer)
-│   ├── Pairing/                # On-device RemotePairing bridge (Rust FFI + C header)
-│   ├── Host/                   # ObjC/Swift bridge (M7CAccess, M7CAirliftBridge, M7CHost, M7CStyle)
+│   ├── Host/                   # ObjC/Swift bridges, including the AirliftFFI pairing wrapper
 │   └── UI/                     # SwiftUI screens, including AirLiftTweaksView and PairingFileView
 ├── Resources/AirLift/          # Bundled silent greeting tones & Wallet placeholder assets
 ├── vendor/AirliftFFI/ios-arm64 # Prebuilt libairlift_ffi.a + airlift.h headers

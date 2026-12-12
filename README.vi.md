@@ -15,11 +15,13 @@ M7C10 tự động chọn cơ chế vượt sandbox phù hợp nhất lúc khở
 | **`worse_query`** | iOS `26.0 – 26.7.3`, `27.0 – 27.3 beta 1` | Cấp token sandbox container qua `wq_query` (`WQAccess.m`, `WQWorseQueryPatchedBuild` trong `WQAccessSafety.h`) | Yêu cầu ký giữ quyền App Group (`group.vn.iosvn.m7c10` bằng AltStore / SideStore). Tự động ngắt từ iOS 27.3 beta 2+. |
 | **`MobileHouseArrest`** | iOS `26.x`, `27 beta 1–4` trong IPA này | `WQMCMBridge.m` (`wq_set_mcm_hooks`) giao tiếp với `ContainerManager` | Tự kích hoạt khi ký bằng Bundle ID `com.apple.mobile.MobileHouseArrest`. Mã bridge còn tương thích các bản iOS cũ hơn, nhưng IPA này yêu cầu iOS 26. Hỗ trợ thêm `System Data` và `System Groups`. |
 | **`hotd0g` / `blobswap`** | iOS `15.0 – 27.3` | `WQHotd0gBridge.m` (`wq_set_hotd0g_hooks`) kết nối `com.apple.siri.VoiceShortcuts.xpc` (`VCVoiceShortcutManagerXPCInterface`) để giải mã bookmark `fp:` (`0x2070`) giả mạo qua `PhotosFileProvider` & `com.apple.FileProvider.LocalStorage` (`fid=<inode>`) | Chạy song song với `worse_query` (và chạy được kể cả khi không có App Group). Mở các nhánh quyền `mobile` dưới `/private/var/mobile/Containers`, `/private/var/mobile/Media` và `/private/var/mobile/Library`. Cần có carrier FileProvider (`Mobile Documents/com~apple~CloudDocs` hoặc `File Provider Storage`) và **chứng chỉ ký có quyền `com.apple.developer.siri`** (chứng chỉ Apple miễn phí trên AltStore/SideStore thiếu quyền Siri nên sẽ báo lỗi `NSCocoaErrorDomain 4097`). |
-| **AirLift (Lockdown / AFC Bridge)** | Tới iOS `27.2 beta 2+` (khi có pairing) | `M7CAirliftBridge.h/.m` (`vendor/AirliftFFI/ios-arm64/libairlift_ffi.a`) + `AirliftTransportService.swift` | Kiến trúc `AirliftTransportProviding` và thông báo `.m7cAirliftExternalConfigDidUpdate` cho phép ghép nối không cần LocalVPN theo cơ chế StikDebug mà không phụ thuộc app StikDebug ngoài, kèm nhập thủ công `.plist` / `.mobiledevicepairing`. |
+| **AirLift (Lockdown / AFC Bridge)** | Pairing trong app cần iOS `27+`; dịch vụ trên thiết bị tùy phiên bản iOS | `M7CAirliftBridge.h/.m` (`vendor/AirliftFFI/ios-arm64/libairlift_ffi.a`) + `AirliftTransportService.swift` | Chạy RemotePairing host của AirliftFFI ngay trong app qua Mạng cục bộ, không cần Local VPN. File tạo ra tự lưu ở vùng AirLift quản lý; cũng hỗ trợ nhập thủ công `.plist` / `.mobiledevicepairing`. Có pairing không đồng nghĩa có quyền root hay mọi dịch vụ/đường dẫn đều truy cập được. |
 
 ## iOS hỗ trợ, ảnh chụp và giới hạn truy cập
 
-IPA hiện tại yêu cầu iOS 26.0 trở lên. Các cơ chế truy cập được nhắm tới iOS 26.0–26.7.3 và iOS 27.0–27.3 beta 1; pairing trực tiếp trong app chỉ dùng được từ iOS 27. iOS 27.3 beta 2 trở lên chưa được hỗ trợ bởi `worse_query`.
+IPA hiện tại yêu cầu iOS 26.0 trở lên. Các cơ chế truy cập được ghi nhận hướng tới iOS 26.0–26.7.3 và iOS 27.0–27.3 beta 1; pairing trực tiếp trong app cần iOS 27 trở lên. `worse_query` không hỗ trợ iOS 27.3 beta 2 trở lên. Các phiên bản này còn phụ thuộc entitlement ký và bản iOS cụ thể; tương thích ngoài phạm vi trên chưa được xác minh. Ảnh bên dưới ghi nhận duyệt thư mục trên iOS 27.2.1.
+
+M7C10 duyệt được container ứng dụng và, khi backend cùng điều kiện ký tương ứng hoạt động, một số App Group và đường dẫn thuộc người dùng `mobile` như một phần của `/private/var/mobile/Library`, `/Media` và `/Containers`. App không có quyền root và không truy cập toàn bộ filesystem. Thấy một thư mục trong danh sách không đảm bảo đọc hay sửa được mọi mục con; một số vùng hệ thống chỉ đọc hoặc vẫn bị chặn. `worse_query` cần entitlement App Group; `hotd0g` cần chữ ký có quyền Siri cùng File Provider carrier; `MobileHouseArrest` cần Bundle ID/profile được hỗ trợ. AirLift cần pairing và dịch vụ thiết bị tương thích; pairing không tự tạo tunnel hay nâng quyền.
 
 Hai ảnh dưới đây ghi lại M7C10 1.1.0 (2) trên iPhone 17 Pro Max (`iPhone18,2`), iOS 27.2.1 (24B156), đang duyệt `/private/var/mobile/Library`. Ảnh xác nhận đường dẫn này hiện ra trên máy đó; chúng không chứng minh mọi thư mục đều có thể đọc hoặc sửa.
 
@@ -31,7 +33,7 @@ Hai ảnh dưới đây ghi lại M7C10 1.1.0 (2) trên iPhone 17 Pro Max (`iPho
 
 1. Mở **Tools → Pairing File** hoặc **Tools → AirLift → Pairing & Transport → Create Pairing File**. Cho phép **Mạng cục bộ** nếu iOS hỏi.
 2. Khi M7C10 hiện mã, mở **Cài đặt → Quyền riêng tư & Bảo mật → Chế độ nhà phát triển**. Bật chế độ này và khởi động lại nếu iOS yêu cầu, rồi chọn **Pair with M7C10** và nhập mã.
-3. Khi hoàn tất, quay lại M7C10. App lưu file trong vùng dữ liệu riêng được bảo vệ; nhấn **Xuất tệp Pairing** để lưu vào Tệp. Sau đó vào AirLift và nhập file vừa lưu.
+3. Khi hoàn tất, quay lại M7C10. App lưu file vào vùng pairing được bảo vệ mà AirLift đang dùng, nên có thể sử dụng ngay trong AirLift. **Xuất tệp Pairing** chỉ cần dùng nếu bạn muốn lưu thêm một bản trong ứng dụng Tệp.
 
 Luồng này cần iOS 27 trở lên, quyền Mạng cục bộ và không cần Local VPN. Giữ app mở trong khi ghép đôi. Pairing file chứa thông tin xác thực, nên chỉ chia sẻ với app bạn tin cậy. Đổi hoặc đặt lại mật mã có thể làm file mất hiệu lực. Tạo pairing file không tự tạo tunnel RSD và không cấp quyền root.
 
@@ -62,7 +64,7 @@ Trong M7C10, duyệt tới thư mục mà app đọc được, mở thư mục `
   - Chỉnh Config Tweaks (`Lock Screen Footnote`, bật/tắt `Supervision` và tên tổ chức).
   - Dùng chung `respringBestAvailable()` (**NeoSpring** / AirLift respring).
 - **AirLift Tweaks (`AirLiftTweaksView.swift`, `AppleWalletService.swift`, `CallRecordingSilenceService.swift`, `FeatureFlagsService.swift`):**
-  - Quản lý Pairing (`.plist`/`.mobiledevicepairing` hoặc hook không LocalVPN kiểu StikDebug), sinh token Grappa (`ALGetGrappaToken`), stream syslog & respring.
+  - Quản lý Pairing (`PairingFileView.swift`, `AirliftTransportService.swift`): chạy RemotePairing trong app qua AirliftFFI, tự lưu file vào vùng AirLift sử dụng, xuất file tùy chọn, nhập `.plist`/`.mobiledevicepairing`, sinh token Grappa (`ALGetGrappaToken`), stream syslog và respring.
   - **Apple Wallet:** Tùy chỉnh ảnh thẻ (`FrontFace`, `PlaceHolder`, `Preview`, `pass.json`) triển khai vào `/var/mobile/Library/Passes/Cards`.
   - **Tắt âm báo ghi âm cuộc gọi:** Sao lưu âm gốc ở `/var/mobile/Library/CallServices/Greetings/default` theo SHA-256 và chép file im lặng trong `Resources/AirLift/`.
   - **Feature Flags:** Quản lý `/var/preferences/FeatureFlags/Global.plist` có sao lưu & khôi phục bản gốc.

@@ -47,6 +47,82 @@ static void M7CAirliftSyslogTrampoline(void *ctx, const char *line) {
     }
 }
 
+typedef struct {
+    M7CAirliftPairReadyCallback ready;
+    M7CAirliftPairPinCallback pin;
+    void *context;
+} M7CAirliftPairCallbacks;
+
+static void M7CAirliftPairReadyTrampoline(void *ctx,
+                                          const char *serviceID,
+                                          uint16_t port,
+                                          const char *const *keys,
+                                          const char *const *values,
+                                          size_t count) {
+    M7CAirliftPairCallbacks *callbacks = (M7CAirliftPairCallbacks *)ctx;
+    if (callbacks && callbacks->ready) {
+        callbacks->ready(callbacks->context, serviceID, port, keys, values, count);
+    }
+}
+
+static void M7CAirliftPairPinTrampoline(const char *pin, void *ctx) {
+    M7CAirliftPairCallbacks *callbacks = (M7CAirliftPairCallbacks *)ctx;
+    if (callbacks && callbacks->pin) {
+        callbacks->pin(callbacks->context, pin);
+    }
+}
+
+static char *_Nullable M7CAirliftCopyCString(const char *_Nullable value) {
+    return value ? strdup(value) : NULL;
+}
+
+int32_t m7c_airlift_pairing_run_host(const char *outputPath,
+                                     const char *hostAltIRKHex,
+                                     M7CAirliftPairReadyCallback readyCallback,
+                                     M7CAirliftPairPinCallback pinCallback,
+                                     void *context,
+                                     M7CAirliftPairingResult *result) {
+    if (!outputPath || !result) return 2;
+    memset(result, 0, sizeof(*result));
+
+    M7CAirliftPairCallbacks callbacks = {
+        .ready = readyCallback,
+        .pin = pinCallback,
+        .context = context,
+    };
+    ALPairResult airliftResult = {0};
+    int32_t code = al_pairing_run_host("0.0.0.0",
+                                      0,
+                                      "M7C10",
+                                      "Mac17,7",
+                                      outputPath,
+                                      hostAltIRKHex ? hostAltIRKHex : "",
+                                      readyCallback ? M7CAirliftPairReadyTrampoline : NULL,
+                                      pinCallback ? M7CAirliftPairPinTrampoline : NULL,
+                                      &callbacks,
+                                      &airliftResult);
+
+    result->error = M7CAirliftCopyCString(airliftResult.error);
+    result->device_name = M7CAirliftCopyCString(airliftResult.device_name);
+    result->device_model = M7CAirliftCopyCString(airliftResult.device_model);
+    result->device_udid = M7CAirliftCopyCString(airliftResult.device_udid);
+    result->pairing_file_path = M7CAirliftCopyCString(airliftResult.pairing_file_path);
+    result->host_alt_irk_hex = M7CAirliftCopyCString(airliftResult.host_alt_irk_hex);
+    al_pairing_result_free(&airliftResult);
+    return code;
+}
+
+void m7c_airlift_pairing_result_free(M7CAirliftPairingResult *result) {
+    if (!result) return;
+    free(result->error);
+    free(result->device_name);
+    free(result->device_model);
+    free(result->device_udid);
+    free(result->pairing_file_path);
+    free(result->host_alt_irk_hex);
+    memset(result, 0, sizeof(*result));
+}
+
 BOOL m7c_airlift_set_target_host(NSString *host) {
     if (host.length == 0) return NO;
     return al_set_target_host(host.UTF8String) == 0;

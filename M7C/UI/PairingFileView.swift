@@ -19,7 +19,6 @@ final class M7CPairingController: NSObject, ObservableObject, NetServiceDelegate
         case waiting
         case showingPIN(String)
         case paired(String)
-        case cancelling
         case failed(String)
     }
 
@@ -28,13 +27,13 @@ final class M7CPairingController: NSObject, ObservableObject, NetServiceDelegate
 
     private let localNetwork = M7CPairingLocalNetworkAuthorization()
     private var netService: NetService?
-    private var session: OpaquePointer?
     private var continuedTask: BGContinuedProcessingTask?
     private var taskRegistered = false
     private var pairingStarted = false
-    private var continuedTaskFinished = false
+    private var pairingWorkerRunning = false
     private var userCancelled = false
-    private var cancellationError: String?
+    private var activeAttemptID: UUID?
+    private var finishedTaskIDs = Set<ObjectIdentifier>()
     private var transportError: String?
 
     private override init() {
@@ -62,8 +61,8 @@ final class M7CPairingController: NSObject, ObservableObject, NetServiceDelegate
     }
 
     var isPairing: Bool {
-        pairingStarted || phase == .requestingLocalNetwork || phase == .starting || phase == .waiting
-            || isShowingPIN || phase == .cancelling
+        pairingWorkerRunning || pairingStarted || phase == .requestingLocalNetwork || phase == .starting || phase == .waiting
+            || isShowingPIN
     }
 
     private var isShowingPIN: Bool {
@@ -79,7 +78,6 @@ final class M7CPairingController: NSObject, ObservableObject, NetServiceDelegate
         }
         phase = .requestingLocalNetwork
         userCancelled = false
-        cancellationError = nil
         transportError = nil
 
         Task {
@@ -93,21 +91,17 @@ final class M7CPairingController: NSObject, ObservableObject, NetServiceDelegate
         }
     }
 
-    func cancel() {
+    private func abandonPairing(message: String) {
         userCancelled = true
+        activeAttemptID = nil
         localNetwork.cancel()
         if #available(iOS 26.0, *) {
             BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: Self.taskIdentifier)
         }
-        if let session {
-            m7c_pairing_session_cancel(session)
-            phase = .cancelling
-            return
-        }
         stopAdvertising()
         if let continuedTask { finish(task: continuedTask, success: false) }
-        if !pairingStarted { continuedTask = nil }
-        phase = cancellationError.map(Phase.failed) ?? .idle
+        pairingStarted = false
+        phase = .failed(message)
     }
 
     func deletePairingFile() {
@@ -130,9 +124,8 @@ final class M7CPairingController: NSObject, ObservableObject, NetServiceDelegate
             title: "M7C10 Pairing",
             subtitle: "Waiting for Developer Mode confirmation"
         )
-        // Pairing must begin while the app is foregrounded so its task can
-        // continue when Settings opens. A queued request could start later,
-        // after the foreground fallback had already started a second session.
+        // Pairing must start now in response to the foreground user action;
+        // if iOS can't start it immediately, let the user retry explicitly.
         request.strategy = .fail
         phase = .starting
         do {
@@ -154,64 +147,63 @@ final class M7CPairingController: NSObject, ObservableObject, NetServiceDelegate
         }
         pairingStarted = true
         continuedTask = task
-        continuedTaskFinished = false
         task?.progress.totalUnitCount = 100
         task?.progress.completedUnitCount = 5
         task?.expirationHandler = { [weak self] in
             Task { @MainActor [weak self] in
                 guard let self else { return }
-                self.cancellationError = AppLanguage.current.text("m7c.pairing.background_expired")
-                self.cancel()
+                self.abandonPairing(message: AppLanguage.current.text("m7c.pairing.background_expired"))
             }
         }
 
         do {
             let temporaryURL = try M7CPairingStore.temporaryURL()
             try? FileManager.default.removeItem(at: temporaryURL)
-            guard let session = m7c_pairing_session_new() else {
-                throw M7CPairingError.couldNotStart
-            }
-            self.session = session
-            guard !userCancelled else {
-                self.session = nil
-                m7c_pairing_session_free(session)
-                pairingStarted = false
-                let cancellationError = self.cancellationError
-                self.cancellationError = nil
-                self.phase = cancellationError.map(Phase.failed) ?? .idle
-                finish(task: task, success: false)
-                return
-            }
-            let sessionBits = UInt(bitPattern: session)
-            let contextBits = UInt(bitPattern: Unmanaged.passUnretained(self).toOpaque())
+            let attemptID = UUID()
+            activeAttemptID = attemptID
+            let callbackContext = M7CPairingCallbackContext(controller: self, attemptID: attemptID)
+            let contextBits = UInt(bitPattern: Unmanaged.passRetained(callbackContext).toOpaque())
             let outputPath = temporaryURL.path
+            let hostAltIRK = UserDefaults.standard.string(forKey: "m7c.pairing.host_alt_irk") ?? ""
+            pairingWorkerRunning = true
             DispatchQueue.global(qos: .userInitiated).async {
-                guard let session = OpaquePointer(bitPattern: sessionBits) else { return }
                 let context = UnsafeMutableRawPointer(bitPattern: contextBits)
-                var result = M7CPairingResult()
+                var result = M7CAirliftPairingResult()
                 let code = outputPath.withCString { path in
-                    m7c_pairing_session_run(session, path, m7cPairingReady, m7cPairingPIN, context, &result)
+                    hostAltIRK.withCString { altIRK in
+                        m7c_airlift_pairing_run_host(path, altIRK, m7cPairingReady, m7cPairingPIN, context, &result)
+                    }
                 }
                 let error = result.error.map { String(cString: $0) }
                     ?? (code == 0 ? nil : AppLanguage.current.text("m7c.pairing.unknown_error"))
                 let name = result.device_name.map { String(cString: $0) } ?? ""
-                m7c_pairing_result_free(&result)
+                let altIRK = result.host_alt_irk_hex.map { String(cString: $0) }
+                m7c_airlift_pairing_result_free(&result)
+                if let context = UnsafeMutableRawPointer(bitPattern: contextBits) {
+                    Unmanaged<M7CPairingCallbackContext>.fromOpaque(context).release()
+                }
 
                 DispatchQueue.main.async {
-                    self.session = nil
+                    self.pairingWorkerRunning = false
+                    guard self.activeAttemptID == attemptID else {
+                        try? FileManager.default.removeItem(at: temporaryURL)
+                        self.finish(task: task, success: false)
+                        return
+                    }
+                    self.activeAttemptID = nil
                     self.stopAdvertising()
                     self.pairingStarted = false
                     if self.userCancelled {
-                        let cancellationError = self.cancellationError
-                        self.cancellationError = nil
-                        self.phase = cancellationError.map(Phase.failed) ?? .idle
+                        try? FileManager.default.removeItem(at: temporaryURL)
                         self.finish(task: task, success: false)
-                        m7c_pairing_session_free(session)
                         return
                     }
                     if code == 0 {
                         do {
                             try M7CPairingStore.installPairingFile(from: temporaryURL)
+                            if let altIRK, !altIRK.isEmpty {
+                                UserDefaults.standard.set(altIRK, forKey: "m7c.pairing.host_alt_irk")
+                            }
                             self.hasPairingFile = true
                             self.phase = .paired(name.isEmpty ? "M7C10" : name)
                             task?.progress.completedUnitCount = 100
@@ -227,11 +219,12 @@ final class M7CPairingController: NSObject, ObservableObject, NetServiceDelegate
                         self.transportError = nil
                         self.finish(task: task, success: false)
                     }
-                    m7c_pairing_session_free(session)
                 }
             }
         } catch {
+            activeAttemptID = nil
             pairingStarted = false
+            pairingWorkerRunning = false
             phase = .failed(error.localizedDescription)
             finish(task: task, success: false)
         }
@@ -239,15 +232,14 @@ final class M7CPairingController: NSObject, ObservableObject, NetServiceDelegate
 
     private func finish(task: BGContinuedProcessingTask?, success: Bool) {
         guard let task else { return }
-        guard !continuedTaskFinished else { return }
-        continuedTaskFinished = true
+        guard finishedTaskIDs.insert(ObjectIdentifier(task)).inserted else { return }
         task.expirationHandler = nil
         task.setTaskCompleted(success: success)
         if continuedTask === task { continuedTask = nil }
     }
 
-    fileprivate func publish(serviceID: String, port: UInt16, txt: [String: Data]) {
-        guard pairingStarted, !userCancelled else { return }
+    fileprivate func publish(serviceID: String, port: UInt16, txt: [String: Data], attemptID: UUID) {
+        guard activeAttemptID == attemptID, pairingStarted, !userCancelled else { return }
         stopAdvertising()
         transportError = nil
         let service = NetService(
@@ -264,7 +256,7 @@ final class M7CPairingController: NSObject, ObservableObject, NetServiceDelegate
 
     nonisolated func netServiceDidPublish(_ sender: NetService) {
         Task { @MainActor [weak self] in
-            guard let self, self.pairingStarted else { return }
+            guard let self, self.netService === sender, self.pairingStarted else { return }
             self.phase = .waiting
             if #available(iOS 26.0, *) {
                 self.continuedTask?.progress.completedUnitCount = 20
@@ -279,14 +271,15 @@ final class M7CPairingController: NSObject, ObservableObject, NetServiceDelegate
     nonisolated func netService(_ sender: NetService, didNotPublish errorDict: [String: NSNumber]) {
         let code = errorDict[NetService.errorCode]?.intValue ?? 0
         Task { @MainActor [weak self] in
-            guard let self, self.pairingStarted else { return }
-            self.transportError = AppLanguage.current.text("m7c.pairing.publish_failed") + " (\(code))"
-            if let session = self.session { m7c_pairing_session_cancel(session) }
-            self.phase = .failed(self.transportError ?? AppLanguage.current.text("m7c.pairing.publish_failed"))
+            guard let self, self.netService === sender, self.pairingStarted else { return }
+            let message = AppLanguage.current.text("m7c.pairing.publish_failed") + " (\(code))"
+            self.transportError = message
+            self.abandonPairing(message: message)
         }
     }
 
-    fileprivate func show(pin: String) {
+    fileprivate func show(pin: String, attemptID: UUID) {
+        guard activeAttemptID == attemptID, pairingStarted, !userCancelled else { return }
         phase = .showingPIN(pin)
         if #available(iOS 26.0, *) {
             continuedTask?.progress.completedUnitCount = 50
@@ -300,6 +293,16 @@ final class M7CPairingController: NSObject, ObservableObject, NetServiceDelegate
         netService = nil
     }
 
+}
+
+private final class M7CPairingCallbackContext: @unchecked Sendable {
+    weak var controller: M7CPairingController?
+    let attemptID: UUID
+
+    init(controller: M7CPairingController, attemptID: UUID) {
+        self.controller = controller
+        self.attemptID = attemptID
+    }
 }
 
 @MainActor
@@ -360,10 +363,7 @@ private final class M7CPairingLocalNetworkAuthorization {
 
 private enum M7CPairingStore {
     private static func directoryURL() throws -> URL {
-        guard let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else {
-            throw M7CPairingError.storageUnavailable
-        }
-        let directory = support.appendingPathComponent("M7C10/Pairing", isDirectory: true)
+        let directory = fileURL.deletingLastPathComponent()
         try FileManager.default.createDirectory(
             at: directory,
             withIntermediateDirectories: true,
@@ -373,9 +373,7 @@ private enum M7CPairingStore {
     }
 
     static var fileURL: URL {
-        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
-            ?? FileManager.default.temporaryDirectory
-        return support.appendingPathComponent("M7C10/Pairing/rp_pairing_file.plist")
+        AirliftTransportManager.shared.managedPairingURL
     }
 
     static var hasPairingFile: Bool {
@@ -383,7 +381,7 @@ private enum M7CPairingStore {
     }
 
     static func temporaryURL() throws -> URL {
-        try directoryURL().appendingPathComponent("rp_pairing_file.pending.plist")
+        try directoryURL().appendingPathComponent("pairingFile.pending.plist")
     }
 
     static func installPairingFile(from temporaryURL: URL) throws {
@@ -406,22 +404,12 @@ private enum M7CPairingStore {
     }
 }
 
-private enum M7CPairingError: LocalizedError {
-    case couldNotStart
-    case storageUnavailable
-
-    var errorDescription: String? {
-        switch self {
-        case .couldNotStart: return AppLanguage.current.text("m7c.pairing.unknown_error")
-        case .storageUnavailable: return AppLanguage.current.text("m7c.pairing.storage_unavailable")
-        }
-    }
-}
-
-private let m7cPairingReady: M7CPairingReadyCallback = { context, serviceID, port, keys, values, count in
+private let m7cPairingReady: M7CAirliftPairReadyCallback = { context, serviceID, port, keys, values, count in
     guard let context, let serviceID else { return }
-    let controller = Unmanaged<M7CPairingController>.fromOpaque(context).takeUnretainedValue()
+    let callbackContext = Unmanaged<M7CPairingCallbackContext>.fromOpaque(context).takeUnretainedValue()
+    guard let controller = callbackContext.controller else { return }
     let service = String(cString: serviceID)
+    let attemptID = callbackContext.attemptID
     var txt: [String: Data] = [:]
     if let keys, let values {
         for index in 0..<Int(count) {
@@ -431,17 +419,19 @@ private let m7cPairingReady: M7CPairingReadyCallback = { context, serviceID, por
     }
     DispatchQueue.main.async {
         MainActor.assumeIsolated {
-            controller.publish(serviceID: service, port: port, txt: txt)
+            controller.publish(serviceID: service, port: port, txt: txt, attemptID: attemptID)
         }
     }
 }
 
-private let m7cPairingPIN: M7CPairingPinCallback = { context, pin in
+private let m7cPairingPIN: M7CAirliftPairPinCallback = { context, pin in
     guard let context, let pin else { return }
-    let controller = Unmanaged<M7CPairingController>.fromOpaque(context).takeUnretainedValue()
+    let callbackContext = Unmanaged<M7CPairingCallbackContext>.fromOpaque(context).takeUnretainedValue()
+    guard let controller = callbackContext.controller else { return }
     let value = String(cString: pin)
+    let attemptID = callbackContext.attemptID
     DispatchQueue.main.async {
-        MainActor.assumeIsolated { controller.show(pin: value) }
+        MainActor.assumeIsolated { controller.show(pin: value, attemptID: attemptID) }
     }
 }
 
@@ -464,13 +454,7 @@ struct PairingFileView: View {
                             .foregroundStyle(AppTheme.accent)
                             .accessibilityLabel(language.text("m7c.pairing.pin_accessibility", pin))
                     }
-                    if controller.isPairing {
-                        Button(role: .destructive) {
-                            controller.cancel()
-                        } label: {
-                            Label(language.text("m7c.pairing.cancel"), systemImage: "xmark.circle")
-                        }
-                    } else {
+                    if !controller.isPairing {
                         Button {
                             controller.start()
                         } label: {
@@ -549,8 +533,6 @@ struct PairingFileView: View {
             Text(language.text("m7c.pairing.enter_pin"))
         case .paired(let name):
             Text(language.text("m7c.pairing.done", name))
-        case .cancelling:
-            Text(language.text("m7c.pairing.cancelling"))
         case .failed(let message):
             Text(message).foregroundStyle(.red)
         }

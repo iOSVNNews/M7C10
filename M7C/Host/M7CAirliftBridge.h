@@ -10,8 +10,35 @@
 //
 
 #import <Foundation/Foundation.h>
+#include <stddef.h>
+#include <stdint.h>
+
+typedef void (*M7CAirliftPairReadyCallback)(void *_Nullable context,
+                                            const char *_Nullable service_id,
+                                            uint16_t port,
+                                            const char *const *_Nullable txt_keys,
+                                            const char *const *_Nullable txt_values,
+                                            size_t txt_count);
+typedef void (*M7CAirliftPairPinCallback)(void *_Nullable context, const char *_Nullable pin);
+
+typedef struct {
+    char *_Nullable error;
+    char *_Nullable device_name;
+    char *_Nullable device_model;
+    char *_Nullable device_udid;
+    char *_Nullable pairing_file_path;
+    char *_Nullable host_alt_irk_hex;
+} M7CAirliftPairingResult;
 
 NS_ASSUME_NONNULL_BEGIN
+
+int32_t m7c_airlift_pairing_run_host(const char *output_path,
+                                     const char *_Nullable host_alt_irk_hex,
+                                     M7CAirliftPairReadyCallback _Nullable ready_callback,
+                                     M7CAirliftPairPinCallback _Nullable pin_callback,
+                                     void *_Nullable context,
+                                     M7CAirliftPairingResult *result);
+void m7c_airlift_pairing_result_free(M7CAirliftPairingResult *result);
 
 BOOL m7c_airlift_set_target_host(NSString *host);
 BOOL m7c_airlift_set_target_hosts(NSArray<NSString *> *hosts);

@@ -181,12 +181,7 @@ if [[ "${WQ_SKIP_IOS_CHECK:-0}" != 1 ]]; then
         cat "$OUT/ios-zip.log" >&2
         exit 1
     }
-    PAIRING_TARGET_DIR="${CARGO_TARGET_DIR:-$ROOT/.work/cargo-target}"
-    CARGO_TARGET_DIR="$PAIRING_TARGET_DIR" cargo build --locked --release \
-        --manifest-path M7C/Pairing/rust/Cargo.toml --target aarch64-apple-ios
-    PAIRING_LIB="$PAIRING_TARGET_DIR/aarch64-apple-ios/release/libm7c_pairing_ffi.a"
-    [[ -f "$PAIRING_LIB" ]] || { echo "Rust pairing library was not built" >&2; exit 1; }
-    M7C_LINK=(-framework SwiftUI -framework Combine -framework CryptoKit -framework WebKit -framework Network -framework BackgroundTasks -framework SystemConfiguration -L "$IOS_SDK/usr/lib/swift" "$OUT/M7C3105.o" "$OUT/wallpaper_zip.o" vendor/AirliftFFI/ios-arm64/libairlift_ffi.a "$PAIRING_LIB" -lc++ -Xlinker -export_dynamic -Xlinker -u -Xlinker _ALGetGrappaToken -liconv -lresolv)
+    M7C_LINK=(-framework SwiftUI -framework Combine -framework CryptoKit -framework WebKit -framework Network -framework BackgroundTasks -framework SystemConfiguration -L "$IOS_SDK/usr/lib/swift" "$OUT/M7C3105.o" "$OUT/wallpaper_zip.o" vendor/AirliftFFI/ios-arm64/libairlift_ffi.a -Xlinker -export_dynamic -Xlinker -u -Xlinker _ALGetGrappaToken -liconv -lresolv)
     xcrun --sdk iphoneos clang -fsyntax-only "${FLAGS[@]}" "${SOURCES[@]}" > "$OUT/ios-syntax.log" 2>&1 || {
         cat "$OUT/ios-syntax.log" >&2
         exit 1

@@ -2,9 +2,8 @@
 //  AirliftTransportService.swift
 //  M7C10
 //
-//  Pluggable AirLift pairing + tunnel/host transport abstraction.
-//  Allows Codex's LocalVPN-free StikDebug pairing mechanism to register itself
-//  cleanly while supporting imported pairingFile.plist + tunnel/host fallback.
+//  AirLift pairing + tunnel/host transport abstraction.
+//  Supports in-app pairing, external transport providers, and imported files.
 //
 //  GPL-3.0-or-later.
 //
@@ -154,9 +153,8 @@ struct AirliftDetectedInterface: Identifiable, Equatable, Sendable {
     var isReachable: Bool { lockdownReachable || rsdReachable }
 }
 
-/// Pluggable pairing/tunnel provider contract.
-/// Codex's StikDebug LocalVPN-free pairing module can conform to this protocol
-/// and register via `AirliftTransportManager.shared.registerExternalProvider(_:)`,
+/// Pluggable pairing/tunnel provider contract for optional external providers.
+/// Providers can register via `AirliftTransportManager.shared.registerExternalProvider(_:)`
 /// or broadcast `Notification.Name.m7cAirliftExternalConfigDidUpdate`.
 protocol AirliftTransportProviding: AnyObject, Sendable {
     var providerID: String { get }
@@ -170,7 +168,7 @@ extension Notification.Name {
 }
 
 private final class NotificationBasedExternalProvider: AirliftTransportProviding, @unchecked Sendable {
-    let providerID = "codex-external-hook"
+    let providerID = "notification-external-hook"
     let displayName: String
     let pairingPath: String
     let targetHosts: [String]
@@ -229,7 +227,7 @@ final class AirliftTransportManager: @unchecked Sendable {
             guard let self, let info = note.userInfo else { return }
             if let path = info["pairingPath"] as? String, !path.isEmpty {
                 let hosts = (info["targetHosts"] as? [String]) ?? []
-                let label = (info["label"] as? String) ?? "StikDebug (No-VPN)"
+                let label = (info["label"] as? String) ?? "External pairing provider"
                 self.configureExternalSession(pairingPath: path, targetHosts: hosts, label: label)
             } else if info["clear"] as? Bool == true {
                 self.clearExternalProvider()
@@ -275,7 +273,7 @@ final class AirliftTransportManager: @unchecked Sendable {
             .appendingPathComponent("pairingFile.plist")
     }
 
-    // MARK: - Codex / External Pluggable Hook
+    // MARK: - External Provider Hook
 
     func registerExternalProvider(_ provider: AirliftTransportProviding) {
         lock.lock()
@@ -284,7 +282,7 @@ final class AirliftTransportManager: @unchecked Sendable {
         m7c_log("airlift: registered transport provider '\(provider.displayName)'")
     }
 
-    func configureExternalSession(pairingPath: String, targetHosts: [String], label: String = "StikDebug (No-VPN)") {
+    func configureExternalSession(pairingPath: String, targetHosts: [String], label: String = "External pairing provider") {
         let provider = NotificationBasedExternalProvider(
             displayName: label,
             pairingPath: pairingPath,

@@ -2,9 +2,8 @@
 //  AirLiftTweaksView.swift
 //  M7C10
 //
-//  AirLift features adapted from EnsWilde (up to iOS 27.2 beta 2):
-//  - Pluggable Pairing & Tunnel Transport (ready for StikDebug no-VPN integration)
-//    plus on-device auto-detection & .plist/.mobiledevicepairing import
+//  AirLift features adapted from EnsWilde:
+//  - In-app pairing, optional external providers, auto-detection & file import
 //  - Apple Wallet card image & pass.json customization (with live syslog scan)
 //  - Disable Call Recording announcement audio (backup/apply/restore)
 //  - System Feature Flags manager (/var/preferences/FeatureFlags/Global.plist)
@@ -524,7 +523,7 @@ struct AirLiftTweaksView: View {
 
     private var transportStatusSubtitle: String {
         if externalProviderName != nil {
-            return language.text("m7c.airlift.provider_codex_subtitle")
+            return language.text("m7c.airlift.provider_external_subtitle")
         }
         if !customHostText.isEmpty {
             return "\(language.text("m7c.airlift.custom_host")): \(customHostText)"
