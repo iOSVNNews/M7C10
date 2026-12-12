@@ -22,6 +22,7 @@ struct M7CAboutView: View {
         M7CCredit(name: "FilzaSlop — 0xjohnnydev", detailKey: "m7c.credit.filza_paths", url: "https://github.com/0xjohnnydev/FilzaSlop"),
         M7CCredit(name: "FilzaJailedDS — 34306", detailKey: "m7c.credit.filza_jailbreak", url: "https://github.com/34306/FilzaJailedDS"),
         M7CCredit(name: "worse_query — Taj C (forcequit)", detailKey: "m7c.credit.worse_query", url: "https://github.com/forcequitOS/worse_query"),
+        M7CCredit(name: "hotd0g — Simon Münch (lostfnm)", detailKey: "m7c.credit.hotd0g", url: "https://github.com/lostfnm/hotd0g"),
         M7CCredit(name: "KAMUI — murk-sus", detailKey: "m7c.credit.kamui", url: "https://github.com/murk-sus"),
         M7CCredit(name: "Pocket Poster / Nugget — leminlimez", detailKey: "m7c.credit.tendies", url: "https://github.com/leminlimez/Pocket-Poster"),
     ]
@@ -51,6 +52,18 @@ struct M7CAboutView: View {
                     Text(language.text("m7c.about.summary"))
                         .font(.m7c(.subheadline))
                         .foregroundStyle(AppTheme.textMuted)
+                    Button {
+                        if let url = URL(string: "https://github.com/iOSVNNews/M7C10") { openURL(url) }
+                    } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(language.text("m7c.about.copyright"))
+                                .font(.m7c(.footnote).weight(.semibold))
+                                .foregroundStyle(.primary)
+                            Text("https://github.com/iOSVNNews/M7C10")
+                                .font(.caption.monospaced())
+                                .foregroundStyle(AppTheme.accent)
+                        }
+                    }
                 }
                 Section(language.text("m7c.about.license_title")) {
                     Text(language.text("m7c.about.license"))

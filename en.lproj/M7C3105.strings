@@ -381,10 +381,10 @@
 "m7c.airlift.pairing_found" = "Detected & imported pairing file";
 "m7c.airlift.pairing_not_found" = "No pairingFile.plist or .mobiledevicepairing was found in Documents or installed apps (SideStore, StikDebug, AltStore). Import one manually or wait for built-in StikDebug pairing.";
 "m7c.airlift.pairing_guide_btn" = "How to Get a Pairing File";
-"m7c.airlift.guide.opt1_title" = "1. Auto-Detect from SideStore / StikDebug / AltStore";
-"m7c.airlift.guide.opt1_body" = "If you already use SideStore, StikDebug, or AltStore, tap 'Auto-Detect Pairing File on Device'. M7C10 will read the pairing file inside their container (using worse_query / MobileHouseArrest / hotd0g) automatically.";
-"m7c.airlift.guide.opt2_title" = "2. Import .plist or .mobiledevicepairing";
-"m7c.airlift.guide.opt2_body" = "Export pairingFile.plist or ALTPairingFile.mobiledevicepairing from StikDebug, SideStore, JitterbugPair, or idevicepair, save it to the Files app, and tap 'Import pairingFile.plist'.";
+"m7c.airlift.guide.opt1_title" = "1. StikDebug-Style No-VPN Pairing (Built-in)";
+"m7c.airlift.guide.opt1_body" = "M7C10 generates/connects pairing using StikDebug's LocalVPN-free approach directly inside the app without depending on the StikDebug app (via Codex's upcoming transport provider hook).";
+"m7c.airlift.guide.opt2_title" = "2. Manual .plist / .mobiledevicepairing Fallback";
+"m7c.airlift.guide.opt2_body" = "If needed for manual testing, import a pairingFile.plist or .mobiledevicepairing from the Files app.";
 "m7c.airlift.guide.opt3_title" = "3. Built-in StikDebug No-VPN Pairing (Upcoming)";
 "m7c.airlift.guide.opt3_body" = "AirLift transport is pre-wired for the upcoming LocalVPN-free StikDebug pairing module; once added, sessions connect automatically without manual file import.";
 "m7c.airlift.wallet.card_section" = "Card Details";
@@ -420,3 +420,5 @@
 "tweaks.mg.add_key_title" = "Add Key";
 "tweaks.mg.edit_value_title" = "Edit Value";
 "patch.destination_placeholder" = "Library/path/file";
+"m7c.about.copyright" = "Copyright © 2026 iOSVN";
+"m7c.credit.hotd0g" = "Sandbox escape for iOS 15.0 to 27.3 RC via VoiceShortcuts & FileProvider.";

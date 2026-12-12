@@ -3,6 +3,9 @@
 //  M7C10
 //
 //  Adapted from lostfnm/hotd0g (https://github.com/lostfnm/hotd0g),
+//  with negative caching, parent openability fast-paths, and non-blocking
+//  cached status so directory scans stay fast on real devices.
+//
 //  GPL-3.0-or-later.
 //
 
@@ -14,13 +17,10 @@
 #import <dlfcn.h>
 #import <errno.h>
 #import <fcntl.h>
-#import <objc/message.h>
-#import <objc/runtime.h>
+#import <stdatomic.h>
 #import <stdlib.h>
 #import <string.h>
-#import <sys/mount.h>
 #import <sys/stat.h>
-#import <sys/syscall.h>
 #import <sys/xattr.h>
 #import <unistd.h>
 
@@ -45,10 +45,6 @@ extern int64_t sandbox_extension_consume(const char *token);
                  completion:(void (^)(id wrapper, NSData *bookmark, NSError *error))completion;
 @end
 
-#ifndef SYS_fsgetpath
-#define SYS_fsgetpath 557
-#endif
-
 static NSString *wq_hd_norm(NSString *path)
 {
     NSString *std = path.stringByStandardizingPath ?: @"";
@@ -58,17 +54,19 @@ static NSString *wq_hd_norm(NSString *path)
     return std;
 }
 
+static atomic_int gHDAtomicStatus = 0; // 0 = unknown, 1 = available, -1 = unavailable
+
 #if TARGET_OS_IPHONE && !TARGET_OS_SIMULATOR
 
 static NSLock *gHDLock = nil;
 static id gHDConn = nil;
 static id<WQHotd0gVoiceShortcuts> gHDProxy = nil;
 static NSMutableSet<NSString *> *gHDGrantedPaths = nil;
+static NSMutableSet<NSString *> *gHDFailedPaths = nil;
 static NSMutableDictionary<NSString *, NSNumber *> *gHDKnownInodes = nil;
 static NSData *gHDCarrierBM = nil;
 static NSString *gHDCarrierBlob = nil;
-static BOOL gHDCachedAvailable = NO;
-static BOOL gHDCheckedAvailability = NO;
+static BOOL gHDTriedRootScan = NO;
 
 static void wq_hd_init_state(void)
 {
@@ -76,8 +74,20 @@ static void wq_hd_init_state(void)
     dispatch_once(&once, ^{
         gHDLock = [NSLock new];
         gHDGrantedPaths = [NSMutableSet new];
+        gHDFailedPaths = [NSMutableSet new];
         gHDKnownInodes = [NSMutableDictionary new];
     });
+}
+
+static BOOL wq_hd_is_supported_path(NSString *canonical)
+{
+    return [canonical isEqualToString:@"/private/var/mobile"]
+        || [canonical isEqualToString:@"/private/var/mobile/Containers"]
+        || [canonical hasPrefix:@"/private/var/mobile/Containers/"]
+        || [canonical isEqualToString:@"/private/var/mobile/Media"]
+        || [canonical hasPrefix:@"/private/var/mobile/Media/"]
+        || [canonical isEqualToString:@"/private/var/mobile/Library"]
+        || [canonical hasPrefix:@"/private/var/mobile/Library/"];
 }
 
 static void wq_hd_load_frameworks(void)
@@ -139,7 +149,7 @@ static BOOL wq_hd_connect(void)
         replied = YES;
         dispatch_semaphore_signal(sem);
     }];
-    if (dispatch_semaphore_wait(sem, dispatch_time(DISPATCH_TIME_NOW, 4 * NSEC_PER_SEC)) != 0 || !replied) {
+    if (dispatch_semaphore_wait(sem, dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2500 * NSEC_PER_MSEC))) != 0 || !replied) {
         gHDConn = nil;
         gHDProxy = nil;
         [gHDLock unlock];
@@ -369,7 +379,7 @@ static BOOL wq_hd_ensure_carrier(NSData **outBM, NSString **outBlob)
     NSData *docsBM = [docsURL bookmarkDataWithOptions:0 includingResourceValuesForKeys:nil relativeToURL:nil error:nil];
     if (docsBM.length) {
         NSData *docsScope = nil;
-        if (wq_hd_resolve_bookmark(docsBM, NULL, &docsScope, 4.0)) {
+        if (wq_hd_resolve_bookmark(docsBM, NULL, &docsScope, 2.5)) {
             (void)wq_hd_consume_scope(docsScope);
         }
     }
@@ -407,7 +417,7 @@ static BOOL wq_hd_probe_provider(NSString *provider, NSString *domain, NSString 
 
     NSString *url = nil;
     NSData *scope = nil;
-    if (!wq_hd_resolve_bookmark(forged, &url, &scope, 6.0)) {
+    if (!wq_hd_resolve_bookmark(forged, &url, &scope, 2.0)) {
         return NO;
     }
     if (wq_hd_consume_scope(scope) < 0) return NO;
@@ -427,7 +437,7 @@ static BOOL wq_hd_verify_openable(NSString *canonical)
         closedir(d);
         return YES;
     }
-    int fd = open(p, O_RDONLY | O_CLOEXEC);
+    int fd = open(p, O_RDONLY | O_CLOEXEC | O_NONBLOCK);
     if (fd < 0) return NO;
     close(fd);
     return YES;
@@ -460,23 +470,26 @@ static BOOL wq_hd_try_photos_route(NSString *canonical)
 
 static unsigned long long wq_hd_walk_inode(NSString *canonical)
 {
-    if (![canonical hasPrefix:@"/private/var/mobile"]) return 0;
+    if (![canonical hasPrefix:@"/private/var/mobile/Library"]) return 0;
 
     [gHDLock lock];
     NSNumber *cachedIno = gHDKnownInodes[canonical];
     NSNumber *mobileRootIno = gHDKnownInodes[@"/private/var/mobile"];
+    BOOL alreadyTriedRoot = gHDTriedRootScan;
     [gHDLock unlock];
     if (cachedIno.unsignedLongLongValue > 0) {
         return cachedIno.unsignedLongLongValue;
     }
 
-    // Bootstrap /private/var/mobile inode once using fsgetpath/lstat or fid scan 1..512.
     unsigned long long rootIno = mobileRootIno.unsignedLongLongValue;
     if (!rootIno) {
         struct stat mst = {0};
         if (lstat("/private/var/mobile", &mst) == 0 && mst.st_ino > 0) {
             rootIno = mst.st_ino;
-        } else {
+        } else if (!alreadyTriedRoot) {
+            [gHDLock lock];
+            gHDTriedRootScan = YES;
+            [gHDLock unlock];
             for (unsigned long long i = 1; i <= 512; i++) {
                 NSString *resolved = nil;
                 if (wq_hd_probe_provider(@"com.apple.FileProvider.LocalStorage", @"", [NSString stringWithFormat:@"fid=%llu", i], &resolved)) {
@@ -513,6 +526,17 @@ static unsigned long long wq_hd_walk_inode(NSString *canonical)
             continue;
         }
 
+        // Fast stat if kernel already exposes this child without another XPC call.
+        struct stat childStat = {0};
+        if (lstat(nextPath.fileSystemRepresentation, &childStat) == 0 && childStat.st_ino > 0) {
+            curIno = childStat.st_ino;
+            curPath = nextPath;
+            [gHDLock lock];
+            gHDKnownInodes[curPath] = @(curIno);
+            [gHDLock unlock];
+            continue;
+        }
+
         if (!wq_hd_probe_provider(@"com.apple.FileProvider.LocalStorage", @"", [NSString stringWithFormat:@"fid=%llu", curIno], NULL)) {
             return 0;
         }
@@ -541,6 +565,9 @@ static unsigned long long wq_hd_walk_inode(NSString *canonical)
 
 static BOOL wq_hd_try_fid_route(NSString *canonical)
 {
+    if (![canonical hasPrefix:@"/private/var/mobile/Library"]) {
+        return NO;
+    }
     unsigned long long ino = 0;
     struct stat st = {0};
     if (lstat(canonical.fileSystemRepresentation, &st) == 0 && st.st_ino > 0) {
@@ -559,25 +586,28 @@ static BOOL wq_hd_try_fid_route(NSString *canonical)
 
 #endif // TARGET_OS_IPHONE && !TARGET_OS_SIMULATOR
 
+BOOL wq_hotd0g_cached_available(void)
+{
+    return atomic_load(&gHDAtomicStatus) == 1;
+}
+
 BOOL wq_hotd0g_is_available(void)
 {
 #if TARGET_OS_IPHONE && !TARGET_OS_SIMULATOR
-    wq_hd_init_state();
-    [gHDLock lock];
-    if (gHDCheckedAvailability) {
-        BOOL avail = gHDCachedAvailable;
-        [gHDLock unlock];
-        return avail;
+    int cached = atomic_load(&gHDAtomicStatus);
+    if (cached != 0) {
+        return cached == 1;
     }
-    [gHDLock unlock];
+    // Never block the UI main thread on initial XPC discovery.
+    if ([NSThread isMainThread]) {
+        return NO;
+    }
 
+    wq_hd_init_state();
     BOOL ok = wq_hd_connect() && wq_hd_ensure_carrier(NULL, NULL);
-    [gHDLock lock];
-    gHDCachedAvailable = ok;
-    gHDCheckedAvailability = YES;
-    [gHDLock unlock];
+    atomic_store(&gHDAtomicStatus, ok ? 1 : -1);
     if (ok) {
-        wq_log(@"access: hotd0g (VoiceShortcuts + FileProvider) available");
+        wq_log(@"access: hotd0g (VoiceShortcuts + FileProvider) active");
     }
     return ok;
 #else
@@ -589,23 +619,58 @@ BOOL wq_hotd0g_grant_path(NSString *path)
 {
 #if TARGET_OS_IPHONE && !TARGET_OS_SIMULATOR
     NSString *canonical = wq_hd_norm(path);
-    if (!canonical.length) return NO;
+    if (!canonical.length || !wq_hd_is_supported_path(canonical)) {
+        return NO;
+    }
+
+    // Fast path: if parent is already openable and target is truly absent (ENOENT),
+    // skip XPC immediately rather than issuing a slow doomed lookup.
+    struct stat st = {0};
+    if (lstat(canonical.fileSystemRepresentation, &st) != 0 && errno == ENOENT) {
+        NSString *parent = canonical.stringByDeletingLastPathComponent;
+        if (parent.length > 1 && access(parent.fileSystemRepresentation, R_OK | X_OK) == 0) {
+            return NO;
+        }
+    }
+
+    // If a parent container grant already allows opening this path directly, zero XPC needed.
+    if (wq_hd_verify_openable(canonical)) {
+        return YES;
+    }
+
+    if ([NSThread isMainThread] && atomic_load(&gHDAtomicStatus) != 1) {
+        return NO;
+    }
 
     wq_hd_init_state();
     [gHDLock lock];
     BOOL alreadyGranted = [gHDGrantedPaths containsObject:canonical];
+    BOOL knownFailed = [gHDFailedPaths containsObject:canonical];
     [gHDLock unlock];
+    if (knownFailed) {
+        return NO;
+    }
     if (alreadyGranted && wq_hd_verify_openable(canonical)) {
         return YES;
     }
 
+    if (atomic_load(&gHDAtomicStatus) == -1) {
+        return NO;
+    }
+
     if (wq_hd_try_photos_route(canonical) || wq_hd_try_fid_route(canonical)) {
+        atomic_store(&gHDAtomicStatus, 1);
         [gHDLock lock];
         if (gHDGrantedPaths.count >= 1024) [gHDGrantedPaths removeAllObjects];
         [gHDGrantedPaths addObject:canonical];
         [gHDLock unlock];
         return YES;
     }
+
+    [gHDLock lock];
+    if (gHDFailedPaths.count >= 2048) [gHDFailedPaths removeAllObjects];
+    [gHDFailedPaths addObject:canonical];
+    [gHDLock unlock];
     return NO;
 #else
     (void)path;
@@ -617,6 +682,7 @@ NSArray<NSString *> *_Nullable wq_hotd0g_enumerate_dir(NSString *basePath)
 {
 #if TARGET_OS_IPHONE && !TARGET_OS_SIMULATOR
     NSString *canonical = wq_hd_norm(basePath);
+    if (!wq_hd_is_supported_path(canonical)) return nil;
     if (!wq_hotd0g_grant_path(canonical)) return nil;
 
     DIR *d = opendir(canonical.fileSystemRepresentation);

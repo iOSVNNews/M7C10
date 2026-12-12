@@ -6453,10 +6453,11 @@ static NSString *m7c_tool_title(NSString *key)
 - (UIView *)buildFooter
 {
     UILabel *version = [UILabel new];
-    version.text = wq_app_version_line();
+    version.text = [NSString stringWithFormat:@"%@ · © iOSVN · github.com/iOSVNNews/M7C10", wq_app_version_line()];
     version.font = [UIFont monospacedSystemFontOfSize:9 weight:UIFontWeightRegular];
     version.textColor = UIColor.tertiaryLabelColor;
     version.textAlignment = NSTextAlignmentCenter;
+    version.numberOfLines = 2;
 
     UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:@[version]];
     stack.axis = UILayoutConstraintAxisVertical;
@@ -6845,7 +6846,7 @@ static NSString *m7c_tool_title(NSString *key)
     if (_checkingAccess) {
         tint = UIColor.systemOrangeColor;
         _statusLabel.text = WQLocalizedNullable(@"Checking access…");
-    } else if (!_appGroupName.length && !wq_mcm_is_mobile_house_arrest() && !wq_has_hotd0g()) {
+    } else if (!_appGroupName.length && !wq_mcm_is_mobile_house_arrest() && !wq_hotd0g_cached_available()) {
         tint = UIColor.systemOrangeColor;
         _statusLabel.text = WQLocalizedNullable(@"No App Group");
     } else if (_pendingHealthFailure.count || gHealthFailed) {
@@ -6860,7 +6861,7 @@ static NSString *m7c_tool_title(NSString *key)
     NSString *accessDesc = _appGroupName.length
         ? _appGroupName
         : (wq_mcm_is_mobile_house_arrest() ? @"MobileHouseArrest"
-            : (wq_has_hotd0g() ? @"hotd0g (iOS 27.3 RC)" : WQLocalizedNullable(@"No App Group")));
+            : (wq_hotd0g_cached_available() ? @"hotd0g (iOS 27.3 RC)" : WQLocalizedNullable(@"No App Group")));
     _heroSubtitle.text = [NSString stringWithFormat:@"%@\n%@", wq_device_line(), accessDesc];
     _quickButton.enabled = !_checkingAccess;
     UIButtonConfiguration *cfg = _quickButton.configuration;
@@ -8455,7 +8456,7 @@ int main(int argc, char *argv[])
         });
         m7c_set_access_backend_provider(^NSString *{
             if (wq_mcm_is_mobile_house_arrest()) return @"MobileHouseArrest";
-            if ((!wq_app_group() || wq_worse_query_patched()) && wq_hotd0g_is_available()) return @"hotd0g (iOS 27.3 RC)";
+            if ((!wq_app_group() || wq_worse_query_patched()) && wq_hotd0g_cached_available()) return @"hotd0g (iOS 27.3 RC)";
             return @"worse_query";
         });
         wq_set_full_scan_ui(wq_confirm_full_scan, wq_full_scan_progress);

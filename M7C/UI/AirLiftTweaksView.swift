@@ -226,13 +226,6 @@ struct AirLiftTweaksView: View {
             .padding(.vertical, 2)
 
             Button {
-                autoDetectPairing()
-            } label: {
-                Label(language.text("m7c.airlift.auto_detect_pairing"), systemImage: "magnifyingglass.circle.fill")
-            }
-            .disabled(isBusy)
-
-            Button {
                 showPairingImporter = true
             } label: {
                 Label(language.text("m7c.airlift.import_pairing"), systemImage: "doc.badge.plus")
@@ -534,26 +527,6 @@ struct AirLiftTweaksView: View {
         }
     }
 
-    private func autoDetectPairing() {
-        runAirLiftWork(status: language.text("m7c.airlift.auto_detecting")) {
-            transport.autoDetectAndImportPairingFile()
-        } onSuccessValue: { found in
-            if let found {
-                pairingMetadata = found
-                refreshInterfaces()
-                showMessage(
-                    title: language.text("m7c.airlift.done"),
-                    body: "\(language.text("m7c.airlift.pairing_found")): \(found.fileURL.lastPathComponent)"
-                )
-            } else {
-                showMessage(
-                    title: language.text("m7c.airlift.error"),
-                    body: language.text("m7c.airlift.pairing_not_found")
-                )
-            }
-        }
-    }
-
     private func handlePairingImport(_ result: Result<URL, Error>) {
         switch result {
         case .failure(let error):
@@ -791,10 +764,6 @@ private struct PairingGuideSheet: View {
                 }
                 Section(header: Text(language.text("m7c.airlift.guide.opt2_title"))) {
                     Text(language.text("m7c.airlift.guide.opt2_body"))
-                        .font(.m7c(.subheadline))
-                }
-                Section(header: Text(language.text("m7c.airlift.guide.opt3_title"))) {
-                    Text(language.text("m7c.airlift.guide.opt3_body"))
                         .font(.m7c(.subheadline))
                 }
             }

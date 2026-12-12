@@ -28,6 +28,7 @@
 #import <sys/clonefile.h>
 #import <sys/stat.h>
 #import <sys/mount.h>
+#import <sys/sysctl.h>
 #import <sys/xattr.h>
 #import <unistd.h>
 #import <xpc/xpc.h>
@@ -428,6 +429,35 @@ static BOOL wq_hotd0g_try_grant(NSString *path)
     return gHotd0gGrantPath ? gHotd0gGrantPath(path) : NO;
 }
 
+static NSString *wq_access_build_string(void)
+{
+#if TARGET_OS_SIMULATOR
+    return @"";
+#else
+    char build[32] = {0};
+    size_t len = sizeof build - 1;
+    return sysctlbyname("kern.osversion", build, &len, NULL, 0) == 0 ? @(build) : @"";
+#endif
+}
+
+static BOOL wq_access_worse_query_unavailable(void)
+{
+    if (!wq_app_group() || NSProcessInfo.processInfo.operatingSystemVersion.majorVersion < 26) {
+        return YES;
+    }
+    static BOOL patched = NO;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        patched = WQWorseQueryPatchedBuild(wq_access_build_string());
+    });
+    return patched;
+}
+
+static BOOL wq_try_fallback_grants_unlocked(NSString *key)
+{
+    return wq_mcm_try_grant(key) || wq_hotd0g_try_grant(key);
+}
+
 BOOL wq_system_areas_reachable(void)
 {
     // worse_query reaches System Data, the system groups and the App Groups
@@ -637,15 +667,33 @@ static BOOL wq_grant_unchecked(NSString *path)
     }
     struct stat st;
     if (lstat(key.fileSystemRepresentation, &st) != 0) {
-        if ((errno == EPERM || errno == EACCES || errno == ENOENT)
-            && (wq_mcm_try_grant(key) || wq_hotd0g_try_grant(key))) {
+        int lerr = errno;
+        if (lerr == EPERM || lerr == EACCES || lerr == ENOENT) {
+            [gGrantLock unlock];
+            BOOL ok = wq_try_fallback_grants_unlocked(key);
+            [gGrantLock lock];
+            if (ok) {
+                gGrants[key] = @(-1000);
+                [gGrantOrder addObject:key];
+                [gGrantLock unlock];
+                return YES;
+            }
+        }
+        [gGrantLock unlock];
+        return NO;  // worse_query needs an existing target
+    }
+    if (wq_access_worse_query_unavailable()) {
+        [gGrantLock unlock];
+        BOOL ok = wq_try_fallback_grants_unlocked(key);
+        [gGrantLock lock];
+        if (ok) {
             gGrants[key] = @(-1000);
             [gGrantOrder addObject:key];
             [gGrantLock unlock];
             return YES;
         }
         [gGrantLock unlock];
-        return NO;  // worse_query needs an existing target
+        return NO;
     }
     // iOS 26 needs the alternative query flags; try the likely ones first so
     // a grant costs one query, and the other set only when that fails. A
@@ -701,14 +749,18 @@ static BOOL wq_grant_unchecked(NSString *path)
     if (handle >= 0) {  // failures are retried next time
         gGrants[key] = @(handle);
         [gGrantOrder addObject:key];
-    } else if (wq_mcm_try_grant(key) || wq_hotd0g_try_grant(key)) {
+        [gGrantLock unlock];
+        return YES;
+    }
+    [gGrantLock unlock];
+    if (wq_try_fallback_grants_unlocked(key)) {
+        [gGrantLock lock];
         gGrants[key] = @(-1000);
         [gGrantOrder addObject:key];
         [gGrantLock unlock];
         return YES;
     }
-    [gGrantLock unlock];
-    return handle >= 0;
+    return NO;
 }
 
 static BOOL wq_is_denied(int err) { return err == EPERM || err == EACCES; }
@@ -3638,10 +3690,10 @@ NSArray<NSString *> *wq_enumerate(NSString *dir, int64_t maxInode, WQScanCancell
 {
     if (cancellation.isCancelled) return nil;
     NSString *base = wq_norm(dir);  // /private/var/... form
+    BOOL wqUnavailable = wq_access_worse_query_unavailable();
     if (maxInode <= 0 && wq_has_mobile_house_arrest()) {
-        BOOL noWQ = !wq_app_group() || NSProcessInfo.processInfo.operatingSystemVersion.majorVersion < 26;
-        if (noWQ || [base isEqualToString:@"/private/var/mobile/Containers/Data/InternalDaemon"]
-                 || [base isEqualToString:@"/private/var/containers/Data/System"]) {
+        if (wqUnavailable || [base isEqualToString:@"/private/var/mobile/Containers/Data/InternalDaemon"]
+                          || [base isEqualToString:@"/private/var/containers/Data/System"]) {
             NSArray<NSString *> *mcm = wq_mcm_fallback_enumerate(base);
             if (mcm.count) {
                 if (progress) progress(1, 1, mcm.count);
@@ -3649,14 +3701,17 @@ NSArray<NSString *> *wq_enumerate(NSString *dir, int64_t maxInode, WQScanCancell
             }
         }
     }
-    if (maxInode <= 0 && (!wq_app_group() || wq_has_hotd0g())) {
-        if (!wq_app_group() || NSProcessInfo.processInfo.operatingSystemVersion.majorVersion < 26) {
-            NSArray<NSString *> *hd = wq_hotd0g_fallback_enumerate(base);
-            if (hd.count) {
-                if (progress) progress(1, 1, hd.count);
-                return hd;
-            }
+    if (maxInode <= 0 && wqUnavailable && wq_has_hotd0g()) {
+        NSArray<NSString *> *hd = wq_hotd0g_fallback_enumerate(base);
+        if (hd.count) {
+            if (progress) progress(1, 1, hd.count);
+            return hd;
         }
+    }
+    if (wqUnavailable) {
+        // When worse_query itself is unavailable/patched, avoid triggering a multi-hour
+        // full-volume inode scan for sandbox extensions worse_query cannot issue.
+        return nil;
     }
     struct stat baseStat = {0};
     int baseError = lstat(base.fileSystemRepresentation, &baseStat);

@@ -381,18 +381,6 @@ final class AirliftTransportManager: @unchecked Sendable {
         return inspectPairingFile(at: managedPairingURL)!
     }
 
-    @discardableResult
-    func autoDetectAndImportPairingFile() -> AirliftPairingMetadata? {
-        let candidates = m7c_discover_pairing_files()
-        for path in candidates {
-            let url = URL(fileURLWithPath: path)
-            if let meta = try? importPairingFile(from: url) {
-                return meta
-            }
-        }
-        return nil
-    }
-
     func removeManagedPairingFile() {
         try? fileManager.removeItem(at: managedPairingURL)
     }

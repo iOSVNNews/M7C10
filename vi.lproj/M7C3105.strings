@@ -381,10 +381,10 @@
 "m7c.airlift.pairing_found" = "Đã tìm thấy & nhập pairing file";
 "m7c.airlift.pairing_not_found" = "Không tìm thấy pairingFile.plist hoặc .mobiledevicepairing trong Documents hay các app đã cài (SideStore, StikDebug, AltStore). Hãy nhập thủ công hoặc chờ cơ chế StikDebug tích hợp.";
 "m7c.airlift.pairing_guide_btn" = "Cách lấy Pairing File";
-"m7c.airlift.guide.opt1_title" = "1. Tự động lấy từ SideStore / StikDebug / AltStore";
-"m7c.airlift.guide.opt1_body" = "Nếu máy đã cài SideStore, StikDebug hoặc AltStore, nhấn 'Tự động tìm Pairing File trên máy'. M7C10 sẽ đọc trực tiếp tệp pairing trong container của app đó (qua worse_query / MobileHouseArrest / hotd0g).";
-"m7c.airlift.guide.opt2_title" = "2. Nhập tệp .plist hoặc .mobiledevicepairing";
-"m7c.airlift.guide.opt2_body" = "Xuất tệp pairingFile.plist hoặc ALTPairingFile.mobiledevicepairing từ StikDebug, SideStore, JitterbugPair hoặc idevicepair, lưu vào ứng dụng Tệp rồi chọn 'Nhập pairingFile.plist'.";
+"m7c.airlift.guide.opt1_title" = "1. Lấy Pairing trực tiếp theo cơ chế StikDebug (không phụ thuộc app ngoài)";
+"m7c.airlift.guide.opt1_body" = "M7C10 áp dụng cơ chế lấy pairing không cần LocalVPN theo cách của StikDebug ngay trong app mà không phụ thuộc vào ứng dụng StikDebug (gắn qua hook AirliftTransportManager của Codex).";
+"m7c.airlift.guide.opt2_title" = "2. Nhập thủ công .plist / .mobiledevicepairing (Dự phòng)";
+"m7c.airlift.guide.opt2_body" = "Trong trường hợp muốn test trước bằng tay, chọn 'Nhập pairingFile.plist' để mở tệp .plist hoặc .mobiledevicepairing từ ứng dụng Tệp.";
 "m7c.airlift.guide.opt3_title" = "3. Pairing StikDebug không cần LocalVPN (Sắp tích hợp)";
 "m7c.airlift.guide.opt3_body" = "Kết nối AirLift đã chừa sẵn hook cho module pairing mới của StikDebug không cần LocalVPN; khi gắn vào sẽ tự kết nối mà không cần nhập file thủ công.";
 "m7c.airlift.wallet.card_section" = "Thông tin thẻ";
@@ -420,3 +420,5 @@
 "tweaks.mg.add_key_title" = "Thêm khóa";
 "tweaks.mg.edit_value_title" = "Sửa giá trị";
 "patch.destination_placeholder" = "Library/duong_dan/tep";
+"m7c.about.copyright" = "Bản quyền © 2026 thuộc iOSVN";
+"m7c.credit.hotd0g" = "Vượt sandbox cho iOS 15.0 đến 27.3 RC qua VoiceShortcuts & FileProvider.";

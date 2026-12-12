@@ -36,10 +36,6 @@ void m7c_set_app_container_fallback(NSString *_Nullable (^_Nullable resolver)(NS
 void m7c_set_access_backend_provider(NSString *(^_Nullable provider)(void));
 NSString *m7c_access_backend_name(void);
 
-// Scans accessible app containers (SideStore, StikDebug, AltStore, etc.) and local
-// documents for existing pairingFile.plist / .mobiledevicepairing files.
-NSArray<NSString *> *m7c_discover_pairing_files(void);
-
 // Hardware machine identifier (e.g. "iPhone17,2").
 NSString *m7c_device_machine(void);
 

@@ -329,10 +329,10 @@
 "m7c.airlift.pairing_found" = "已检测到并导入配对文件";
 "m7c.airlift.pairing_not_found" = "在文稿或已安装应用（SideStore、StikDebug、AltStore）中未找到 pairingFile.plist 或 .mobiledevicepairing。";
 "m7c.airlift.pairing_guide_btn" = "如何获取配对文件";
-"m7c.airlift.guide.opt1_title" = "1. 从 SideStore / StikDebug / AltStore 自动读取";
-"m7c.airlift.guide.opt1_body" = "如果设备已安装 SideStore、StikDebug 或 AltStore，可点击“自动扫描设备上的配对文件”直接从应用容器读取。";
-"m7c.airlift.guide.opt2_title" = "2. 手动导入 .plist 或 .mobiledevicepairing";
-"m7c.airlift.guide.opt2_body" = "从 StikDebug、SideStore、JitterbugPair 或 idevicepair 导出配对文件保存到“文件”App，再点击“导入 pairingFile.plist”。";
+"m7c.airlift.guide.opt1_title" = "1. 按 StikDebug 方式直接获取配对（不依赖外部 App）";
+"m7c.airlift.guide.opt1_body" = "M7C10 将在应用内直接使用免 LocalVPN 的 StikDebug 配对机制，无需安装或依赖 StikDebug 应用（通过 Codex 的传输提供者接口接入）。";
+"m7c.airlift.guide.opt2_title" = "2. 手动导入 .plist / .mobiledevicepairing（备用）";
+"m7c.airlift.guide.opt2_body" = "如需提前手动测试，请从“文件”App 导入 pairingFile.plist 或 .mobiledevicepairing。";
 "m7c.airlift.guide.opt3_title" = "3. 内置免 LocalVPN StikDebug 配对（即将接入）";
 "m7c.airlift.guide.opt3_body" = "AirLift 传输层已预留接口，集成免 VPN 配对模块后即可自动连接。";
 "m7c.airlift.wallet.card_section" = "卡片详情";
@@ -368,3 +368,5 @@
 "tweaks.mg.add_key_title" = "添加键";
 "tweaks.mg.edit_value_title" = "编辑值";
 "patch.destination_placeholder" = "Library/路径/文件";
+"m7c.about.copyright" = "版权所有 © 2026 iOSVN";
+"m7c.credit.hotd0g" = "适用于 iOS 15.0 至 27.3 RC 的 VoiceShortcuts + FileProvider 沙盒绕过。";
