@@ -471,3 +471,5 @@
 "m7c.pairing.stop" = "Stop waiting";
 "m7c.pairing.stopped" = "Stopped waiting. Late responses will be ignored.";
 "m7c.pairing.finishing" = "The previous task is still closing. If it does not finish, close and reopen M7C10.";
+"m7c.pairing.launch_timeout" = "The pairing task did not start within 30 seconds. The request has expired.";
+"m7c.browser.clear" = "Clear search";

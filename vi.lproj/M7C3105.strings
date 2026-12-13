@@ -471,3 +471,5 @@
 "m7c.pairing.stop" = "Dừng chờ";
 "m7c.pairing.stopped" = "Đã dừng chờ. Ứng dụng sẽ bỏ qua phản hồi đến muộn.";
 "m7c.pairing.finishing" = "Tác vụ trước vẫn đang đóng. Nếu tình trạng này kéo dài, hãy đóng và mở lại M7C10.";
+"m7c.pairing.launch_timeout" = "Sau 30 giây, tác vụ ghép đôi vẫn chưa khởi chạy. Yêu cầu đã hết hạn.";
+"m7c.browser.clear" = "Xóa từ khóa";

@@ -22,8 +22,9 @@ final class M7CPairingController: NSObject, ObservableObject, NetServiceDelegate
             waitTask = Task { @MainActor [weak self] in
                 do { try await Task.sleep(for: .seconds(limit.seconds)) }
                 catch { return }
-                guard !Task.isCancelled else { return }
-                self?.abandonPairing(message: AppLanguage.current.text(limit.message))
+                guard !Task.isCancelled, let self,
+                      let key = self.phase.timeoutMessage(workerStarted: self.pairingWorkerRunning) else { return }
+                self.abandonPairing(message: AppLanguage.current.text(key))
             }
         }
     }

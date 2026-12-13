@@ -396,3 +396,5 @@
 "m7c.pairing.stopped" = "已停止等待，稍后的响应将被忽略。";
 "m7c.pairing.finishing" = "上一个任务仍在结束中。若长时间未结束，请关闭并重新打开 M7C10。";
 "m7c.pairing.enter_pin" = "请在 iOS 中确认此配对码。";
+"m7c.pairing.launch_timeout" = "配对任务在 30 秒内未启动，请求已过期。";
+"m7c.browser.clear" = "清除搜索";

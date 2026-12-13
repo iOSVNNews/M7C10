@@ -9,6 +9,7 @@ on:
       - "M7C/UI/*.swift"
       - "WQTheme.m"
       - "WQUI.m"
+      - "WQApps.m"
       - "*.lproj/M7C3105.strings"
       - "tests/M7CBrowserSearchTests.m"
       - "tests/M7CPairingPhaseTests.swift"
@@ -37,7 +38,7 @@ jobs:
         run: |
           xcrun --sdk iphoneos clang -fsyntax-only -fobjc-arc -fmodules -arch arm64 \
             -miphoneos-version-min=26.0 -Wall -Wextra -Werror -I. \
-            main.m WQUI.m WQTheme.m M7C/Host/M7CStyle.m
+            main.m WQUI.m WQApps.m WQTheme.m M7C/Host/M7CStyle.m
       - name: Check Swift types without linking or packaging
         run: |
           xcrun --sdk iphoneos swiftc -typecheck -target arm64-apple-ios26.0 \

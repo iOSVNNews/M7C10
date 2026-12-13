@@ -20,6 +20,11 @@ enum M7CPairingPhase: Equatable {
         }
     }
 
+    func timeoutMessage(workerStarted: Bool) -> String? {
+        if self == .starting && !workerStarted { return "m7c.pairing.launch_timeout" }
+        return waitLimit?.message
+    }
+
     // A late status update must not hide a code or replace a terminal state.
     var canShowWaiting: Bool { self == .starting }
 }

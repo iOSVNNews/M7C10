@@ -5,6 +5,7 @@
 //
 
 #import "WQApps.h"
+#import "M7C/Host/M7CBrowserSearch.h"
 #import "WQShortcuts.h"
 #import "WQDir.h"
 #import "WQUI.h"
@@ -1417,7 +1418,11 @@ static BOOL wq_dir_size_cancellable(NSString *dir, NSString *taskID, WQScanCance
     UISearchController *search = [[UISearchController alloc] initWithSearchResultsController:nil];
     search.searchResultsUpdater = self;
     search.obscuresBackgroundDuringPresentation = NO;
-    search.searchBar.placeholder = WQLocalizedNullable(@"Search apps");
+    search.searchBar.placeholder = WQLocalizedNullable(@"Search names and bundle IDs");
+    search.searchBar.autocapitalizationType = UITextAutocapitalizationTypeNone;
+    search.searchBar.autocorrectionType = UITextAutocorrectionTypeNo;
+    search.searchBar.searchTextField.smartDashesType = UITextSmartDashesTypeNo;
+    search.searchBar.searchTextField.spellCheckingType = UITextSpellCheckingTypeNo;
     self.navigationItem.rightBarButtonItem = [self sortButton];
     self.navigationItem.searchController = search;
     self.navigationItem.hidesSearchBarWhenScrolling = NO;
@@ -1715,9 +1720,9 @@ static void WQAppScanWatch(WQScanCancellation *cancellation, NSUInteger lastSeri
         }]];
     }
     if (_query.length) {
+        NSString *text = _query, *bundleQuery = M7CBundleQuery(text);
         shown = [shown filteredArrayUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(WQAppItem *a, NSDictionary *__unused b) {
-            return [a.name localizedCaseInsensitiveContainsString:self->_query] ||
-                   [a.bundleID localizedCaseInsensitiveContainsString:self->_query];
+            return M7CSearchMatches(M7CSearchAll, text, bundleQuery, a.name, nil, a.bundleID);
         }]];
     }
     BOOL byName = [NSUserDefaults.standardUserDefaults boolForKey:kWQAppsSortByNamePref];
@@ -1861,7 +1866,7 @@ static void WQAppScanWatch(WQScanCancellation *cancellation, NSUInteger lastSeri
 
 - (void)updateSearchResultsForSearchController:(UISearchController *)searchController
 {
-    _query = [searchController.searchBar.text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
+    _query = M7CSearchText(searchController.searchBar.text);
     [self rebuildVisibleApps];
     [self.tableView reloadData];
 }

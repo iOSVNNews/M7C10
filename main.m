@@ -2683,7 +2683,8 @@ static void wq_dismiss_hud(UIAlertController *hud, void (^finish)(void))
                                          : WQLocalized(@"No Matches");
     }
     [_headerBox.related setTitle:m7c_localized(@"m7c.browser.related") forState:UIControlStateNormal];
-    [_headerBox.reset setTitle:WQLocalized(_hiddenMatches ? @"Show All" : @"Clear") forState:UIControlStateNormal];
+    [_headerBox.reset setTitle:(_hiddenMatches ? WQLocalized(@"Show All") : m7c_localized(@"m7c.browser.clear"))
+                       forState:UIControlStateNormal];
 }
 
 - (NSArray<NSString *> *)sectionIndexTitlesForTableView:(UITableView *)tableView
