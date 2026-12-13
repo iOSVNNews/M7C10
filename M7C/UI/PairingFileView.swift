@@ -38,7 +38,6 @@ final class M7CPairingController: NSObject, ObservableObject, NetServiceDelegate
     @Published private(set) var pairingWorkerRunning = false
     private var userCancelled = false
     private var activeAttemptID: UUID?
-    private var finishedTaskIDs = Set<ObjectIdentifier>()
     private var transportError: String?
 
     private override init() {
@@ -206,9 +205,10 @@ final class M7CPairingController: NSObject, ObservableObject, NetServiceDelegate
                     self.pairingWorkerRunning = false
                     guard self.activeAttemptID == attemptID else {
                         try? FileManager.default.removeItem(at: temporaryURL)
-                        self.finish(task: task, success: false)
+                        // Stop/timeout already finished this request on the main actor.
                         return
                     }
+                    let task = self.continuedTask
                     self.activeAttemptID = nil
                     self.stopAdvertising()
                     self.pairingStarted = false
@@ -250,11 +250,10 @@ final class M7CPairingController: NSObject, ObservableObject, NetServiceDelegate
     }
 
     private func finish(task: BGContinuedProcessingTask?, success: Bool) {
-        guard let task else { return }
-        guard finishedTaskIDs.insert(ObjectIdentifier(task)).inserted else { return }
+        guard let task, continuedTask === task else { return }
+        continuedTask = nil
         task.expirationHandler = nil
         task.setTaskCompleted(success: success)
-        if continuedTask === task { continuedTask = nil }
     }
 
     fileprivate func publish(serviceID: String, port: UInt16, txt: [String: Data], attemptID: UUID) {
