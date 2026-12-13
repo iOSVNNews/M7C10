@@ -2,7 +2,7 @@
 //  M7CStyle.m
 //  M7C10
 //
-//  GitHub-dark palette and Open Sans, applied app-wide:
+//  Ink and mint palette and Open Sans, applied app-wide:
 //  - the semantic UIKit colors (backgrounds, labels, separators) answer with
 //    the palette, so every screen follows without being rewritten;
 //  - text set on labels, fields and text views in the system font is shown
@@ -24,19 +24,19 @@ static UIColor *m7c_rgb(uint32_t rgb)
 UIColor *m7c_color(M7CColor which)
 {
     switch (which) {
-        case M7CColorCanvas:     return m7c_rgb(0x0D1117);
-        case M7CColorSurface:    return m7c_rgb(0x161B22);
-        case M7CColorRaised:     return m7c_rgb(0x21262D);
-        case M7CColorBorder:     return m7c_rgb(0x30363D);
-        case M7CColorText:       return m7c_rgb(0xE6EDF3);
-        case M7CColorTextMuted:  return m7c_rgb(0x8B949E);
-        case M7CColorTextSubtle: return m7c_rgb(0x6E7681);
-        case M7CColorAccent:     return m7c_rgb(0x2F81F7);
-        case M7CColorSuccess:    return m7c_rgb(0x3FB950);
-        case M7CColorWarning:    return m7c_rgb(0xD29922);
-        case M7CColorDanger:     return m7c_rgb(0xF85149);
+        case M7CColorCanvas:     return m7c_rgb(0x0B101D);
+        case M7CColorSurface:    return m7c_rgb(0x131D2E);
+        case M7CColorRaised:     return m7c_rgb(0x1D2C40);
+        case M7CColorBorder:     return m7c_rgb(0x283850);
+        case M7CColorText:       return m7c_rgb(0xEDF4FF);
+        case M7CColorTextMuted:  return m7c_rgb(0xA2B3C8);
+        case M7CColorTextSubtle: return m7c_rgb(0x8294AC);
+        case M7CColorAccent:     return m7c_rgb(0x52DEC6);
+        case M7CColorSuccess:    return m7c_rgb(0x72DBAD);
+        case M7CColorWarning:    return m7c_rgb(0xFFB26C);
+        case M7CColorDanger:     return m7c_rgb(0xFF777D);
     }
-    return m7c_rgb(0x0D1117);
+    return m7c_rgb(0x0B101D);
 }
 
 #pragma mark - Font
@@ -194,8 +194,8 @@ static void m7c_style_bars(void)
                                             NSForegroundColorAttributeName: m7c_color(M7CColorTextMuted)};
         item.normal.iconColor = m7c_color(M7CColorTextMuted);
         item.selected.titleTextAttributes = @{NSFontAttributeName: m7c_font(10, UIFontWeightSemibold),
-                                              NSForegroundColorAttributeName: m7c_color(M7CColorText)};
-        item.selected.iconColor = m7c_color(M7CColorText);
+                                              NSForegroundColorAttributeName: m7c_color(M7CColorAccent)};
+        item.selected.iconColor = m7c_color(M7CColorAccent);
     }
     UITabBar *tabProxy = [UITabBar appearance];
     tabProxy.standardAppearance = tab;

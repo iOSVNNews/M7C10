@@ -46,6 +46,7 @@
 #import "M7C/Host/M7CAccess.h"
 #import "M7C/Host/M7CHost.h"
 #import "M7C/Host/M7CStyle.h"
+#import "M7C/Host/M7CBrowserSearch.h"
 #import <AVKit/AVKit.h>
 #import <AVFoundation/AVFoundation.h>
 #import <objc/runtime.h>
@@ -72,6 +73,7 @@ static BOOL wq_regular_file_for_ui(NSString *path)
 @property (nonatomic, copy) NSString *name;
 @property (nonatomic, copy) NSString *label;
 @property (nonatomic, copy) NSString *bundleID;  // for the app icon
+@property (nonatomic, copy) NSString *searchIdentifier;   // display/search only
 @property (nonatomic) BOOL isDir;
 @property (nonatomic) BOOL isLink;
 @property (nonatomic) BOOL isRegular;
@@ -2031,7 +2033,130 @@ static void wq_open_custom_inspector(UIViewController *host, NSString *path, UIV
     [host presentViewController:sheet animated:YES completion:nil];
 }
 
-@interface WQDirViewController ()
+// The browser reuses one header during filtering and progress updates. Its
+// empty state scrolls with the path and scopes, including above the keyboard.
+static UILabel *m7c_wordmark(CGFloat size)
+{
+    UILabel *mark = [UILabel new];
+    mark.font = m7c_font(size, UIFontWeightHeavy);
+    NSMutableAttributedString *text = [[NSMutableAttributedString alloc] initWithString:@"M7C10"];
+    [text addAttribute:NSForegroundColorAttributeName value:wq_theme_accent() range:NSMakeRange(2, 3)];
+    mark.attributedText = text;
+    mark.accessibilityLabel = @"M7C10";
+    [mark setContentCompressionResistancePriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
+    return mark;
+}
+
+@interface M7CBrowserHeader : UIStackView
+@property (nonatomic, readonly) UILabel *summary;
+@property (nonatomic, readonly) UIControl *pathButton;
+@property (nonatomic, readonly) UISegmentedControl *scope;
+@property (nonatomic, readonly) UIProgressView *progress;
+@property (nonatomic, readonly) UILabel *message;
+@property (nonatomic, readonly) UIButton *reset;
+@property (nonatomic, readonly) UIButton *related;
+- (instancetype)initWithPath:(NSString *)path;
+@end
+
+@implementation M7CBrowserHeader
+- (instancetype)initWithPath:(NSString *)path
+{
+    if ((self = [super initWithFrame:CGRectZero])) {
+        self.axis = UILayoutConstraintAxisVertical;
+        self.spacing = 10;
+        self.layoutMarginsRelativeArrangement = YES;
+        self.directionalLayoutMargins = NSDirectionalEdgeInsetsMake(12, 18, 12, 18);
+
+        _summary = [UILabel new];
+        _summary.font = [UIFont preferredFontForTextStyle:UIFontTextStyleCaption1];
+        _summary.adjustsFontForContentSizeCategory = YES;
+        _summary.textAlignment = NSTextAlignmentRight;
+        _summary.textColor = UIColor.secondaryLabelColor;
+        _summary.numberOfLines = 0;
+        UIStackView *line = [[UIStackView alloc] initWithArrangedSubviews:@[m7c_wordmark(15), _summary]];
+        line.spacing = 10;
+        line.alignment = UIStackViewAlignmentCenter;
+        [self addArrangedSubview:line];
+
+        _pathButton = [UIControl new];
+        _pathButton.backgroundColor = UIColor.secondarySystemGroupedBackgroundColor;
+        _pathButton.layer.cornerRadius = 12;
+        _pathButton.layer.cornerCurve = kCACornerCurveContinuous;
+        _pathButton.isAccessibilityElement = YES;
+        _pathButton.accessibilityTraits = UIAccessibilityTraitButton;
+        _pathButton.accessibilityLabel = WQLocalized(@"Copy Path");
+        _pathButton.accessibilityValue = path;
+        UILabel *pathLabel = [UILabel new];
+        pathLabel.font = [[UIFontMetrics metricsForTextStyle:UIFontTextStyleCaption1]
+            scaledFontForFont:[UIFont monospacedSystemFontOfSize:12 weight:UIFontWeightMedium]];
+        pathLabel.adjustsFontForContentSizeCategory = YES;
+        pathLabel.numberOfLines = 2;
+        pathLabel.lineBreakMode = NSLineBreakByTruncatingMiddle;
+        pathLabel.semanticContentAttribute = UISemanticContentAttributeForceLeftToRight;
+        pathLabel.textAlignment = NSTextAlignmentLeft;
+        pathLabel.text = [path stringByReplacingOccurrencesOfString:@"/" withString:@"/\u200B"];
+        UIImageView *folder = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"folder.fill"]];
+        UIImageView *copy = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"doc.on.doc"]];
+        copy.tintColor = UIColor.secondaryLabelColor;
+        for (UIImageView *icon in @[folder, copy]) {
+            icon.contentMode = UIViewContentModeScaleAspectFit;
+            [icon.widthAnchor constraintEqualToConstant:18].active = YES;
+        }
+        UIStackView *location = [[UIStackView alloc] initWithArrangedSubviews:@[folder, pathLabel, copy]];
+        location.spacing = 10;
+        location.alignment = UIStackViewAlignmentCenter;
+        location.userInteractionEnabled = NO;
+        location.translatesAutoresizingMaskIntoConstraints = NO;
+        [_pathButton addSubview:location];
+        [NSLayoutConstraint activateConstraints:@[
+            [location.leadingAnchor constraintEqualToAnchor:_pathButton.leadingAnchor constant:12],
+            [location.trailingAnchor constraintEqualToAnchor:_pathButton.trailingAnchor constant:-12],
+            [location.topAnchor constraintEqualToAnchor:_pathButton.topAnchor constant:8],
+            [location.bottomAnchor constraintEqualToAnchor:_pathButton.bottomAnchor constant:-8],
+            [_pathButton.heightAnchor constraintGreaterThanOrEqualToConstant:44],
+        ]];
+        [self addArrangedSubview:_pathButton];
+
+        _progress = [[UIProgressView alloc] initWithProgressViewStyle:UIProgressViewStyleDefault];
+        [self addArrangedSubview:_progress];
+        _scope = [[UISegmentedControl alloc] initWithItems:@[WQLocalized(@"All"), WQLocalized(@"Name"), @"Bundle ID"]];
+        _scope.selectedSegmentIndex = M7CSearchAll;
+        _scope.selectedSegmentTintColor = [wq_theme_accent() colorWithAlphaComponent:0.24];
+        [self addArrangedSubview:_scope];
+
+        _message = [UILabel new];
+        _message.textAlignment = NSTextAlignmentCenter;
+        _message.font = [UIFont preferredFontForTextStyle:UIFontTextStyleSubheadline];
+        _message.adjustsFontForContentSizeCategory = YES;
+        _message.numberOfLines = 0;
+        _message.textColor = UIColor.secondaryLabelColor;
+        _message.hidden = YES;
+        [self addArrangedSubview:_message];
+        _related = [UIButton buttonWithConfiguration:UIButtonConfiguration.tintedButtonConfiguration primaryAction:nil];
+        _reset = [UIButton buttonWithConfiguration:UIButtonConfiguration.plainButtonConfiguration primaryAction:nil];
+        for (UIButton *button in @[_related, _reset]) {
+            button.hidden = YES;
+            [self addArrangedSubview:button];
+        }
+    }
+    return self;
+}
+@end
+
+static NSAttributedString *m7c_highlight_match(NSString *value, NSString *term)
+{
+    if (!value.length || !term.length) return nil;
+    NSRange match = [value rangeOfString:term options:NSCaseInsensitiveSearch | NSDiacriticInsensitiveSearch |
+                                                     NSWidthInsensitiveSearch];
+    if (match.location == NSNotFound) return nil;
+    NSMutableAttributedString *text = [[NSMutableAttributedString alloc] initWithString:value];
+    UIColor *accent = wq_theme_accent();
+    [text addAttributes:@{ NSForegroundColorAttributeName: accent,
+                           NSBackgroundColorAttributeName: [accent colorWithAlphaComponent:0.13] } range:match];
+    return text;
+}
+
+@interface WQDirViewController () <UISearchControllerDelegate>
 - (BOOL)wq_wantsToolbar;
 @end
 
@@ -2046,11 +2171,10 @@ static void wq_open_custom_inspector(UIViewController *host, NSString *path, UIV
     BOOL _recordedRecent;        // added to Recent when it first appeared
     NSArray<WQItem *> *_items;   // what the search lets through (shown)
     NSString *_query;
-    UILabel *_pathLabel;
-    UIView *_headerBox;
+    M7CBrowserHeader *_headerBox;
+    BOOL _hasRelated, _showingRelated, _hiddenMatches;
     NSString *_scanStatus;
     float _scanFraction;          // progress bar under _scanStatus; negative hides it
-    UIProgressView *_scanBar;
     CGFloat _headerWidth;
     NSString *_error;
     BOOL _labels;
@@ -2222,8 +2346,12 @@ static void wq_open_custom_inspector(UIViewController *host, NSString *path, UIV
     [self updateHeader];
     UISearchController *search = [[UISearchController alloc] initWithSearchResultsController:nil];
     search.searchResultsUpdater = self;
+    search.delegate = self;
     search.obscuresBackgroundDuringPresentation = NO;
-    search.searchBar.placeholder = _labels ? WQLocalized(@"Search names and bundle IDs") : WQLocalized(@"Search this folder");
+    search.searchBar.placeholder = WQLocalized(@"Search names and bundle IDs");
+    search.searchBar.searchTextField.smartDashesType = UITextSmartDashesTypeNo;
+    search.searchBar.searchTextField.smartQuotesType = UITextSmartQuotesTypeNo;
+    search.searchBar.searchTextField.spellCheckingType = UITextSpellCheckingTypeNo;
     search.searchBar.autocapitalizationType = UITextAutocapitalizationTypeNone;
     search.searchBar.autocorrectionType = UITextAutocorrectionTypeNo;
     self.navigationItem.searchController = search;
@@ -2326,50 +2454,40 @@ static void wq_dismiss_hud(UIAlertController *hud, void (^finish)(void))
     wq_present_wifi_sharing(self, _path, _baseTitle ?: _path.lastPathComponent, entries, !self.readOnly && !_backupStorage);
 }
 
-// Device strip, then the full path in normal-size text that wraps at the
-// slashes (the navigation bar's prompt shrank it until unreadable). Tap to copy.
 - (void)updateHeader
 {
-    CGFloat width = self.tableView.bounds.size.width ?: self.view.bounds.size.width;
-    if (!_pathLabel) {
-        _pathLabel = [UILabel new];
-        _pathLabel.numberOfLines = 2;
-        _pathLabel.lineBreakMode = NSLineBreakByTruncatingMiddle;
-        _pathLabel.font = [UIFont monospacedSystemFontOfSize:12 weight:UIFontWeightRegular];
-        _pathLabel.semanticContentAttribute = UISemanticContentAttributeForceLeftToRight;
-        _pathLabel.textAlignment = NSTextAlignmentLeft;   // paths read left to right in every language
-        _pathLabel.textColor = UIColor.secondaryLabelColor;
-        _pathLabel.userInteractionEnabled = YES;
-        [_pathLabel addGestureRecognizer:[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(copyPath)]];
-    }
     if (!_headerBox) {
-        _headerBox = wq_device_header(width);
-        [_headerBox addSubview:_pathLabel];
+        _headerBox = [[M7CBrowserHeader alloc] initWithPath:_path];
+        [_headerBox.pathButton addTarget:self action:@selector(copyPath) forControlEvents:UIControlEventTouchUpInside];
+        [_headerBox.scope addTarget:self action:@selector(searchScopeChanged) forControlEvents:UIControlEventValueChanged];
+        [_headerBox.reset addTarget:self action:@selector(resetSearch) forControlEvents:UIControlEventTouchUpInside];
+        [_headerBox.related addTarget:self action:@selector(showRelatedBundles) forControlEvents:UIControlEventTouchUpInside];
+        [self registerForTraitChanges:@[UITraitPreferredContentSizeCategory.class] withAction:@selector(updateHeader)];
+    }
+    _headerBox.scope.hidden = !_query.length && !self.navigationItem.searchController.isActive;
+    _headerBox.progress.hidden = !_scanStatus || _scanFraction < 0;
+    if (!_headerBox.progress.hidden) [_headerBox.progress setProgress:MIN(1.0f, _scanFraction) animated:NO];
+    NSString *summary = _scanStatus;
+    if (!summary && _scanInFlight) summary = WQLocalized(@"Loading…");
+    if (!summary && _all && !_error) {
+        summary = _query.length || self.containerFilter
+            ? [NSString stringWithFormat:@"%lu / %lu", (unsigned long)_items.count, (unsigned long)_all.count]
+            : WQLocalizedFormat(_items.count == 1 ? @"%ld item" : @"%ld items", (long)_items.count);
+        if (_showingRelated)
+            summary = [NSString stringWithFormat:@"%@ · %@", m7c_localized(@"m7c.browser.related"), summary];
+    }
+    _headerBox.summary.text = summary;
+    [self updateEmptyState];
+    CGFloat width = self.tableView.bounds.size.width;
+    if (width <= 0) return;
+    _headerWidth = width;
+    CGSize fit = [_headerBox systemLayoutSizeFittingSize:CGSizeMake(width, 0)
+        withHorizontalFittingPriority:UILayoutPriorityRequired verticalFittingPriority:UILayoutPriorityFittingSizeLevel];
+    CGFloat height = ceil(fit.height);
+    if (!self.tableView.tableHeaderView || fabs(_headerBox.frame.size.height - height) > 0.5) {
+        _headerBox.frame = CGRectMake(0, 0, width, height);
         self.tableView.tableHeaderView = _headerBox;
     }
-    // Zero-width spaces after each slash let lines break between components.
-    NSString *breakable = [_path stringByReplacingOccurrencesOfString:@"/" withString:@"/\u200B"];
-    _pathLabel.text = _scanStatus ? [NSString stringWithFormat:@"%@\n%@", breakable, _scanStatus] : breakable;
-    CGFloat side = 16, top = kWQDeviceStripHeight + 8;
-    CGSize fit = [_pathLabel sizeThatFits:CGSizeMake(width - 2 * side, CGFLOAT_MAX)];
-    CGFloat height = top + ceil(fit.height) + 10;
-    // Loading progress, easier to follow than the small counter text.
-    BOOL showBar = _scanStatus && _scanFraction >= 0;
-    if (showBar && !_scanBar) {
-        _scanBar = [[UIProgressView alloc] initWithProgressViewStyle:UIProgressViewStyleDefault];
-        [_headerBox addSubview:_scanBar];
-    }
-    _scanBar.hidden = !showBar;
-    if (showBar) {
-        [_scanBar setProgress:MIN(1.0f, _scanFraction) animated:NO];
-        _scanBar.frame = CGRectMake(side, height - 2, width - 2 * side, 4);
-        height += 12;
-    }
-    CGFloat oldHeight = _headerBox.frame.size.height;
-    _headerBox.frame = CGRectMake(0, 0, width, height);
-    _pathLabel.frame = CGRectMake(side, top, width - 2 * side, ceil(fit.height));
-    _headerWidth = width;
-    if (fabs(height - oldHeight) > 0.5) self.tableView.tableHeaderView = _headerBox;
 }
 
 - (void)viewDidLayoutSubviews
@@ -2412,12 +2530,50 @@ static void wq_dismiss_hud(UIAlertController *hud, void (^finish)(void))
     });
 }
 
+- (void)didPresentSearchController:(UISearchController *)searchController
+{
+    (void)searchController;
+    [self updateHeader];
+    [self.tableView setContentOffset:CGPointMake(0, -self.tableView.adjustedContentInset.top) animated:NO];
+}
+
+- (void)didDismissSearchController:(UISearchController *)searchController
+{
+    [self updateSearchResultsForSearchController:searchController];
+}
+
 - (void)updateSearchResultsForSearchController:(UISearchController *)searchController
 {
-    NSString *q = [searchController.searchBar.text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
-    _query = q.length ? q : nil;
-    [self applyFilter];
-    [self.tableView reloadData];
+    NSString *text = M7CSearchText(searchController.searchBar.text);
+    if ([(_query ?: @"") isEqualToString:text]) { [self updateHeader]; return; }
+    _query = text.length ? text : nil;
+    [self searchScopeChanged];
+}
+
+- (void)searchScopeChanged
+{
+    _showingRelated = NO;
+    [self resortAfterChange];
+    if (!self.tableView.isDragging)
+        [self.tableView setContentOffset:CGPointMake(0, -self.tableView.adjustedContentInset.top) animated:NO];
+}
+
+- (void)showRelatedBundles
+{
+    _showingRelated = YES;
+    [self resortAfterChange];
+}
+
+- (void)resetSearch
+{
+    if (_hiddenMatches) {
+        [NSUserDefaults.standardUserDefaults setInteger:0 forKey:kWQContainerFilterPref];
+    } else {
+        self.navigationItem.searchController.searchBar.text = @"";
+        _query = nil;
+        _headerBox.scope.selectedSegmentIndex = M7CSearchAll;
+    }
+    [self searchScopeChanged];
 }
 
 // App name, bundle or group ID, or file name; case and accents ignored.
@@ -2454,15 +2610,34 @@ static void wq_dismiss_hud(UIAlertController *hud, void (^finish)(void))
             return [backedUp containsObject:identifier];
         }]];
     }
-    if (_query) {
-        NSStringCompareOptions opts = NSCaseInsensitiveSearch | NSDiacriticInsensitiveSearch;
-        NSString *q = _query;
-        shown = [shown filteredArrayUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(WQItem *item, NSDictionary *__unused b) {
-            for (NSString *field in @[item.label ?: @"", item.name ?: @"", item.bundleID ?: @""])
-                if ([field rangeOfString:q options:opts].location != NSNotFound) return YES;
-            return NO;
-        }]];
+    _hasRelated = NO;
+    _hiddenMatches = NO;
+    if (_query.length) {
+        M7CSearchScope scope = (M7CSearchScope)_headerBox.scope.selectedSegmentIndex;
+        NSString *text = _query, *bundleQuery = M7CBundleQuery(text);
+        NSPredicate *matches = [NSPredicate predicateWithBlock:^BOOL(WQItem *item, NSDictionary *__unused b) {
+            return M7CSearchMatches(scope, text, bundleQuery, item.name, item.label, item.searchIdentifier);
+        }];
+        NSArray<WQItem *> *direct = [shown filteredArrayUsingPredicate:matches];
+        // Distinguish "hidden by Show" from an actual miss. Never expand the
+        // user's current filter or substitute near matches behind their back.
+        if (!direct.count && filter) _hiddenMatches = [_all indexOfObjectPassingTest:
+            ^BOOL(WQItem *item, NSUInteger __unused idx, BOOL *__unused stop) {
+                return [matches evaluateWithObject:item];
+            }] != NSNotFound;
+        if (!direct.count && !_hiddenMatches && scope != M7CSearchNames && [bundleQuery containsString:@"."]) {
+            NSArray *related = [shown filteredArrayUsingPredicate:[NSPredicate predicateWithBlock:
+                ^BOOL(WQItem *item, NSDictionary *__unused b) {
+                    return M7CRelatedBundle(item.searchIdentifier, bundleQuery);
+                }]];
+            _hasRelated = related.count > 0;
+            if (_showingRelated) direct = related;
+        }
+        shown = direct;
+    } else {
+        _hiddenMatches = filter && !shown.count && _all.count;
     }
+    if (!_hasRelated) _showingRelated = NO;
     _items = wq_sorted_items(shown, wq_is_app_backup_folder(_path));
     // Alphabet sidebar: only for longer lists sorted by name.
     NSMutableArray *titles = [NSMutableArray new];
@@ -2484,29 +2659,32 @@ static void wq_dismiss_hud(UIAlertController *hud, void (^finish)(void))
     _indexRows = rows;
     // A filled menu button shows that a Show filter hides some containers.
     _menuItem.image = [UIImage systemImageNamed:filter ? @"ellipsis.circle.fill" : @"ellipsis.circle"];
-    [self updateEmptyState];
+    [self updateHeader];
 }
 
-// An empty list says so instead of showing a blank screen: an empty folder,
-// or a search or Show filter that matches nothing.
 - (void)updateEmptyState
 {
-    UIContentUnavailableConfiguration *config = nil;
-    if (_all && !_error && !_items.count) {
-        if (_all.count) {
-            config = [UIContentUnavailableConfiguration searchConfiguration];
-            if (!_query.length) {
-                config.text = WQLocalized(@"No Matches");
-                config.secondaryText = WQLocalized(@"The Show filter hides everything in this list.");
-            }
-        } else if (!_scanInFlight) {
-            config = [UIContentUnavailableConfiguration emptyConfiguration];
-            config.image = [UIImage systemImageNamed:@"folder"];
-            config.text = WQLocalized(@"Empty Folder");
-            config.secondaryText = WQLocalized(@"There are no files or folders in here.");
-        }
+    BOOL empty = _all && !_error && !_items.count && !_scanInFlight;
+    _headerBox.message.hidden = !empty;
+    _headerBox.related.hidden = !empty || !_hasRelated;
+    _headerBox.reset.hidden = !empty || !_all.count;
+    if (!empty) return;
+    if (!_all.count) {
+        _headerBox.message.text = WQLocalized(@"There are no files or folders in here.");
+        return;
     }
-    self.contentUnavailableConfiguration = config;
+    if (_hiddenMatches) {
+        _headerBox.message.text = _query.length ? m7c_localized(@"m7c.browser.hidden")
+            : WQLocalized(@"The Show filter hides everything in this list.");
+    } else {
+        BOOL bundle = _headerBox.scope.selectedSegmentIndex == M7CSearchBundles ||
+            (_headerBox.scope.selectedSegmentIndex == M7CSearchAll && [_query containsString:@"."]);
+        _headerBox.message.text = bundle ? m7c_localized(@"m7c.browser.no_bundle")
+                                         : WQLocalized(@"No Matches");
+    }
+    [_headerBox.related setTitle:m7c_localized(@"m7c.browser.related") forState:UIControlStateNormal];
+    [_headerBox.reset setTitle:(_hiddenMatches ? WQLocalized(@"Show All") : m7c_localized(@"m7c.browser.clear"))
+                       forState:UIControlStateNormal];
 }
 
 - (NSArray<NSString *> *)sectionIndexTitlesForTableView:(UITableView *)tableView
@@ -3309,6 +3487,8 @@ static NSString *wq_sqlite_set_key(NSString *path)
                     if ([name isEqualToString:@"AppBackups"]) item.label = WQLocalized(@"App Backups");
                 }
             }
+            item.searchIdentifier = item.bundleID.length ? item.bundleID
+                : (item.isDir ? nil : M7CPreferenceDomain(item.name));
             [items addObject:item];
         }
         dispatch_async(dispatch_get_main_queue(), ^{
@@ -3324,8 +3504,6 @@ static NSString *wq_sqlite_set_key(NSString *path)
             self->_all = items;
             self->_backedUpIDs = nil;   // read again with the new listing
             self->_allEnumerated = haveFullPaths;
-            [self applyFilter];
-            [self countChildrenOf:items generation:generation cancellation:cancellation];
             self->_error = (names || childPaths != nil) ? nil
                 : (error.length ? error
                    : !wq_app_group() ? WQLocalized(@"WQ Files has no App Group, so it can't open other apps' folders. Re-sign it with a tool that keeps the App Group (see Signing in the README).")
@@ -3334,9 +3512,9 @@ static NSString *wq_sqlite_set_key(NSString *path)
             self->_scanStatus = nil;
             self->_lastReloadFinished = NSDate.date.timeIntervalSinceReferenceDate;
             [self.refreshControl endRefreshing];
-            [self updateHeader];
-            [self updateEmptyState];
+            [self applyFilter];
             [self.tableView reloadData];
+            [self countChildrenOf:items generation:generation cancellation:cancellation];
             // After _error is current and the rows are on screen: an error
             // just cleared no longer stops it, and visible rows go first.
             [self measureFolderSizesOf:items generation:generation];
@@ -3559,7 +3737,31 @@ static NSString *wq_sqlite_set_key(NSString *path)
     UIImage *appIcon = item.bundleID ? wq_app_icon(item.bundleID) : nil;
     c.image = appIcon ?: [UIImage systemImageNamed:item.unreadable ? (item.isDir ? @"lock.fill" : @"lock.doc.fill")
                                                  : item.isDir ? @"folder.fill" : (item.isLink ? @"link" : @"doc.fill")];
+    c.directionalLayoutMargins = NSDirectionalEdgeInsetsMake(11, 18, 11, 16);
+    c.imageProperties.reservedLayoutSize = CGSizeMake(36, 36);
+    c.textProperties.font = [UIFont preferredFontForTextStyle:UIFontTextStyleHeadline];
+    c.textProperties.numberOfLines = 2;
+    c.secondaryTextProperties.font = [UIFont preferredFontForTextStyle:UIFontTextStyleCaption1];
+    c.secondaryTextProperties.numberOfLines = 0;
     if (appIcon) c.imageProperties.maximumSize = CGSizeMake(36, 36);
+    else if (!item.unreadable && !item.isDir && !item.isLink) {
+        BOOL plist = [item.name.pathExtension.lowercaseString isEqualToString:@"plist"];
+        c.image = [UIImage systemImageNamed:plist ? @"list.bullet.rectangle.fill" : @"doc.text.fill"];
+        c.imageProperties.tintColor = plist ? UIColor.systemOrangeColor : UIColor.secondaryLabelColor;
+    }
+    if (_query.length && !item.unreadable) {
+        NSString *bundleQuery = M7CBundleQuery(_query);
+        NSString *term = _headerBox.scope.selectedSegmentIndex == M7CSearchNames ||
+            !M7CSearchContains(item.searchIdentifier, bundleQuery) ? _query : bundleQuery;
+        if (_showingRelated) term = bundleQuery.pathExtension;
+        NSAttributedString *title = m7c_highlight_match(c.text, term);
+        if (title) c.attributedText = title;
+        if (item.bundleID.length && _headerBox.scope.selectedSegmentIndex != M7CSearchNames &&
+            M7CSearchContains(item.bundleID, term)) {
+            NSAttributedString *subtitle = m7c_highlight_match(detail, term);
+            if (subtitle) c.secondaryAttributedText = subtitle;
+        }
+    }
     if (item.unreadable) {
         c.textProperties.color = UIColor.tertiaryLabelColor;
         c.secondaryTextProperties.color = UIColor.tertiaryLabelColor;
@@ -5652,19 +5854,19 @@ static NSArray<UIColor *> *WQPrismTone(NSString *tone)
 {
     NSArray<UIColor *> *themed = wq_theme_tile_colors(tone ?: @"blue");
     if (themed.count == 2) return themed;
-    // M7C10: GitHub's label colors: [the symbol's color, the fill's color].
+    // M7C10: location and tool colors: [the symbol's color, the fill's color].
     UIColor *(^rgb)(uint32_t) = ^UIColor *(uint32_t v) {
         return [UIColor colorWithRed:((v >> 16) & 0xff) / 255.0 green:((v >> 8) & 0xff) / 255.0 blue:(v & 0xff) / 255.0 alpha:1];
     };
     if ([tone isEqualToString:@"violet"]) return @[rgb(0xBC8CFF), rgb(0x8957E5)];
-    if ([tone isEqualToString:@"mint"])   return @[rgb(0x3FB950), rgb(0x238636)];
-    if ([tone isEqualToString:@"amber"])  return @[rgb(0xD29922), rgb(0x9E6A03)];
+    if ([tone isEqualToString:@"mint"])   return @[rgb(0x52DEC6), rgb(0x168577)];
+    if ([tone isEqualToString:@"amber"])  return @[rgb(0xFFB26C), rgb(0xBF6C28)];
     if ([tone isEqualToString:@"pink"])   return @[rgb(0xF778BA), rgb(0xBF4B8A)];
     if ([tone isEqualToString:@"sky"])    return @[rgb(0x79C0FF), rgb(0x388BFD)];
     if ([tone isEqualToString:@"orange"]) return @[rgb(0xF0883E), rgb(0xBD561D)];
     if ([tone isEqualToString:@"indigo"]) return @[rgb(0xA5A5FF), rgb(0x6E40C9)];
     if ([tone isEqualToString:@"gray"])   return @[rgb(0x8B949E), rgb(0x6E7681)];
-    return @[rgb(0x58A6FF), rgb(0x1F6FEB)];
+    return @[rgb(0x83ABFF), rgb(0x4069CA)];
 }
 
 @interface WQPrismGlassView : UIView
@@ -5685,7 +5887,7 @@ static NSArray<UIColor *> *WQPrismTone(NSString *tone)
 {
     if ((self = [super initWithFrame:CGRectZero])) {
         self.translatesAutoresizingMaskIntoConstraints = NO;
-        self.layer.cornerRadius = MIN(radius, 12);   // M7C10: GitHub-like corners
+        self.layer.cornerRadius = MIN(radius, 18);
         self.layer.cornerCurve = kCACornerCurveContinuous;
         self.clipsToBounds = YES;
         self.backgroundColor = wq_theme_card() ?: UIColor.secondarySystemBackgroundColor;
@@ -5722,8 +5924,7 @@ static NSArray<UIColor *> *WQPrismTone(NSString *tone)
 
 - (void)updateBorder
 {
-    // M7C10: GitHub's 1 pt border.
-    self.layer.borderWidth = 1.0;
+    self.layer.borderWidth = 1.0 / MAX(1.0, self.traitCollection.displayScale);
     self.layer.borderColor = [UIColor.separatorColor resolvedColorWithTraitCollection:self.traitCollection].CGColor;
 }
 
@@ -5806,7 +6007,6 @@ static NSArray<UIColor *> *WQPrismTone(NSString *tone)
 @implementation WQPrismCardView {
     WQPrismGlassView *_glass;
     WQPrismIconTile *_icon;
-    UIImageView *_chevron;
     CAGradientLayer *_tint;   // Colored Cards: the icon's color, fading across the card
     NSString *_tone;
 }
@@ -5840,7 +6040,7 @@ static NSArray<UIColor *> *WQPrismTone(NSString *tone)
 {
     if ((self = [super initWithFrame:CGRectZero])) {
         self.translatesAutoresizingMaskIntoConstraints = NO;
-        self.layer.cornerRadius = compact ? 20 : 24;
+        self.layer.cornerRadius = 18;
         self.layer.cornerCurve = kCACornerCurveContinuous;
 
         _glass = [[WQPrismGlassView alloc] initWithRadius:compact ? 20 : 24];
@@ -5857,7 +6057,7 @@ static NSArray<UIColor *> *WQPrismTone(NSString *tone)
         _tint.startPoint = CGPointMake(0.0, 0.0);
         _tint.endPoint = CGPointMake(1.0, 1.0);
         _tint.locations = @[@0.0, @0.45, @1.0];
-        _tint.cornerRadius = compact ? 20 : 24;
+        _tint.cornerRadius = _glass.layer.cornerRadius;
         _tint.cornerCurve = kCACornerCurveContinuous;
         [_glass.layer addSublayer:_tint];   // over the blur, under the content
         [self updateTint];
@@ -5871,7 +6071,7 @@ static NSArray<UIColor *> *WQPrismTone(NSString *tone)
         UIFont *titleFont = [[UIFontMetrics metricsForTextStyle:UIFontTextStyleSubheadline]
             scaledFontForFont:[UIFont systemFontOfSize:(compact ? 13.0 : 15.0) weight:UIFontWeightSemibold]];
         UIFont *metaFont = [[UIFontMetrics metricsForTextStyle:UIFontTextStyleCaption1]
-            scaledFontForFont:[UIFont systemFontOfSize:(compact ? 9.5 : 10.5) weight:UIFontWeightRegular]];
+            scaledFontForFont:[UIFont systemFontOfSize:(compact ? 11 : 12) weight:UIFontWeightRegular]];
 
         _titleLabel = [UILabel new];
         _titleLabel.translatesAutoresizingMaskIntoConstraints = NO;
@@ -5879,7 +6079,7 @@ static NSArray<UIColor *> *WQPrismTone(NSString *tone)
         _titleLabel.adjustsFontForContentSizeCategory = YES;
         _titleLabel.textColor = UIColor.labelColor;
         _titleLabel.text = title;
-        _titleLabel.numberOfLines = compact ? 2 : 1;
+        _titleLabel.numberOfLines = 2;
         _titleLabel.lineBreakMode = NSLineBreakByTruncatingTail;
         _titleLabel.adjustsFontSizeToFitWidth = YES;
         _titleLabel.minimumScaleFactor = 0.8;
@@ -5897,47 +6097,42 @@ static NSArray<UIColor *> *WQPrismTone(NSString *tone)
         _metaLabel.userInteractionEnabled = NO;
         [self addSubview:_metaLabel];
 
-        if (!compact) {
+        if (compact) {
+            // Tools retain a two-column layout. Locations below use a full row.
+            [NSLayoutConstraint activateConstraints:@[
+                [_icon.topAnchor constraintEqualToAnchor:self.topAnchor constant:12],
+                [_icon.leadingAnchor constraintEqualToAnchor:self.leadingAnchor constant:12],
+                [_titleLabel.topAnchor constraintEqualToAnchor:_icon.bottomAnchor constant:8],
+                [_titleLabel.leadingAnchor constraintEqualToAnchor:self.leadingAnchor constant:12],
+                [_titleLabel.trailingAnchor constraintEqualToAnchor:self.trailingAnchor constant:-12],
+                [_metaLabel.topAnchor constraintEqualToAnchor:_titleLabel.bottomAnchor constant:2],
+                [_metaLabel.leadingAnchor constraintEqualToAnchor:_titleLabel.leadingAnchor],
+                [_metaLabel.trailingAnchor constraintEqualToAnchor:_titleLabel.trailingAnchor],
+                [self.bottomAnchor constraintGreaterThanOrEqualToAnchor:_metaLabel.bottomAnchor constant:12],
+            ]];
+        } else {
             _moreButton = [UIButton buttonWithType:UIButtonTypeSystem];
             _moreButton.translatesAutoresizingMaskIntoConstraints = NO;
             [_moreButton setImage:[UIImage systemImageNamed:@"ellipsis"] forState:UIControlStateNormal];
-            _moreButton.tintColor = UIColor.tertiaryLabelColor;
+            _moreButton.tintColor = UIColor.secondaryLabelColor;
             _moreButton.showsMenuAsPrimaryAction = YES;
             _moreButton.accessibilityLabel = WQLocalizedNullable(@"More");
             [self addSubview:_moreButton];
-
-            _chevron = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"chevron.right"]];
-            _chevron.translatesAutoresizingMaskIntoConstraints = NO;
-            _chevron.tintColor = UIColor.quaternaryLabelColor;
-            _chevron.image = [_chevron.image imageFlippedForRightToLeftLayoutDirection];
-            _chevron.userInteractionEnabled = NO;
-            [self addSubview:_chevron];
-        }
-
-        CGFloat top = compact ? 10.0 : 13.0;
-        CGFloat side = compact ? 11.0 : 13.0;
-        [NSLayoutConstraint activateConstraints:@[
-            [_icon.topAnchor constraintEqualToAnchor:self.topAnchor constant:top],
-            [_icon.leadingAnchor constraintEqualToAnchor:self.leadingAnchor constant:side],
-            [_titleLabel.topAnchor constraintEqualToAnchor:_icon.bottomAnchor constant:(compact ? 8 : 11)],
-            [_titleLabel.leadingAnchor constraintEqualToAnchor:self.leadingAnchor constant:side],
-            [_titleLabel.trailingAnchor constraintEqualToAnchor:self.trailingAnchor constant:-side],
-            [_metaLabel.topAnchor constraintEqualToAnchor:_titleLabel.bottomAnchor constant:2],
-            [_metaLabel.leadingAnchor constraintEqualToAnchor:self.leadingAnchor constant:side],
-            [_metaLabel.trailingAnchor constraintEqualToAnchor:self.trailingAnchor constant:-side],
-            [self.heightAnchor constraintGreaterThanOrEqualToConstant:(compact ? 104 : 140)],
-            [self.bottomAnchor constraintGreaterThanOrEqualToAnchor:_metaLabel.bottomAnchor constant:(compact ? 10 : 13)],
-        ]];
-        if (_moreButton) {
             [NSLayoutConstraint activateConstraints:@[
-                [_moreButton.topAnchor constraintEqualToAnchor:self.topAnchor constant:5],
-                [_moreButton.trailingAnchor constraintEqualToAnchor:self.trailingAnchor constant:-5],
-                [_moreButton.widthAnchor constraintEqualToConstant:30],
-                [_moreButton.heightAnchor constraintEqualToConstant:30],
-                [_chevron.trailingAnchor constraintEqualToAnchor:self.trailingAnchor constant:-13],
-                [_chevron.bottomAnchor constraintEqualToAnchor:self.bottomAnchor constant:-12],
-                [_chevron.widthAnchor constraintEqualToConstant:11],
-                [_chevron.heightAnchor constraintEqualToConstant:11],
+                [self.heightAnchor constraintGreaterThanOrEqualToConstant:64],
+                [_icon.centerYAnchor constraintEqualToAnchor:self.centerYAnchor],
+                [_icon.leadingAnchor constraintEqualToAnchor:self.leadingAnchor constant:14],
+                [_moreButton.centerYAnchor constraintEqualToAnchor:self.centerYAnchor],
+                [_moreButton.trailingAnchor constraintEqualToAnchor:self.trailingAnchor constant:-6],
+                [_moreButton.widthAnchor constraintEqualToConstant:44],
+                [_moreButton.heightAnchor constraintEqualToConstant:44],
+                [_titleLabel.topAnchor constraintEqualToAnchor:self.topAnchor constant:11],
+                [_titleLabel.leadingAnchor constraintEqualToAnchor:_icon.trailingAnchor constant:12],
+                [_titleLabel.trailingAnchor constraintEqualToAnchor:_moreButton.leadingAnchor constant:-4],
+                [_metaLabel.topAnchor constraintEqualToAnchor:_titleLabel.bottomAnchor constant:3],
+                [_metaLabel.leadingAnchor constraintEqualToAnchor:_titleLabel.leadingAnchor],
+                [_metaLabel.trailingAnchor constraintEqualToAnchor:_titleLabel.trailingAnchor],
+                [_metaLabel.bottomAnchor constraintEqualToAnchor:self.bottomAnchor constant:-11],
             ]];
         }
 
@@ -6151,6 +6346,7 @@ static NSString *m7c_tool_title(NSString *key)
     UIStackView *_contentStack;
     UIStackView *_containersStack;
     UIStackView *_favoritesStack;
+    UIStackView *_favoritesSection;
     UIStackView *_systemRows;
     UIView *_systemSection;
     UIView *_heroView;
@@ -6180,8 +6376,8 @@ static NSString *m7c_tool_title(NSString *key)
 {
     [super viewDidLoad];
     wq_prism_install_background(self);
-    self.navigationItem.largeTitleDisplayMode = UINavigationItemLargeTitleDisplayModeAlways;
-    self.navigationController.navigationBar.prefersLargeTitles = YES;
+    self.navigationItem.largeTitleDisplayMode = UINavigationItemLargeTitleDisplayModeNever;
+    self.navigationItem.titleView = m7c_wordmark(22);
 
     UIBarButtonItem *gear = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"gearshape"]
                                                             style:UIBarButtonItemStylePlain
@@ -6279,24 +6475,27 @@ static NSString *m7c_tool_title(NSString *key)
     [self buildHero];
     [_contentStack setCustomSpacing:20 afterView:_heroView];
 
+    _favoritesSection = [[UIStackView alloc] initWithArrangedSubviews:@[
+        WQPrismSectionHeaderView(WQLocalized(@"Favorites"), nil), [self buildFavoritesRail]]];
+    _favoritesSection.axis = UILayoutConstraintAxisVertical;
+    _favoritesSection.spacing = 8;
+    [_contentStack addArrangedSubview:_favoritesSection];
+    [_contentStack setCustomSpacing:20 afterView:_favoritesSection];
+
     UIView *containersHeader = WQPrismSectionHeaderView(WQLocalizedNullable(@"Containers"), nil);
     [_contentStack addArrangedSubview:containersHeader];
     [_contentStack setCustomSpacing:10 afterView:containersHeader];
 
     _containersStack = [[UIStackView alloc] initWithFrame:CGRectZero];
     _containersStack.axis = UILayoutConstraintAxisVertical;
-    _containersStack.spacing = 10;
+    _containersStack.spacing = 7;
     [_contentStack addArrangedSubview:_containersStack];
+    [_contentStack setCustomSpacing:22 afterView:_containersStack];
 
     UIView *toolsHeader = WQPrismSectionHeaderView(WQLocalizedNullable(@"Tools"), nil);
     [_contentStack addArrangedSubview:toolsHeader];
     [_contentStack setCustomSpacing:16 afterView:toolsHeader];
     [_contentStack addArrangedSubview:[self buildToolsRail]];
-
-    UIView *favoritesHeader = WQPrismSectionHeaderView(WQLocalizedNullable(@"Favorites"), nil);
-    [_contentStack addArrangedSubview:favoritesHeader];
-    [_contentStack setCustomSpacing:16 afterView:favoritesHeader];
-    [_contentStack addArrangedSubview:[self buildFavoritesRail]];
 
     [self buildSystemSection];
     [_contentStack addArrangedSubview:[self buildFooter]];
@@ -6317,7 +6516,9 @@ static NSString *m7c_tool_title(NSString *key)
 
     _statusLabel = [UILabel new];
     _statusLabel.translatesAutoresizingMaskIntoConstraints = NO;
-    _statusLabel.font = [UIFont systemFontOfSize:10.5 weight:UIFontWeightSemibold];
+    _statusLabel.font = [UIFont preferredFontForTextStyle:UIFontTextStyleSubheadline];
+    _statusLabel.adjustsFontForContentSizeCategory = YES;
+    _statusLabel.numberOfLines = 0;
     _statusLabel.textColor = UIColor.systemGreenColor;
     _statusLabel.text = WQLocalizedNullable(@"Checking access…");
     [_statusPill addSubview:_statusLabel];
@@ -6328,19 +6529,11 @@ static NSString *m7c_tool_title(NSString *key)
         [_statusLabel.trailingAnchor constraintEqualToAnchor:_statusPill.trailingAnchor constant:-9],
     ]];
 
-    UILabel *title = [UILabel new];
-    title.text = WQLocalizedNullable(@"All your containers, in one place.");
-    title.font = [UIFont preferredFontForTextStyle:UIFontTextStyleTitle2];
-    title.adjustsFontForContentSizeCategory = YES;
-    title.textColor = UIColor.labelColor;
-    title.numberOfLines = 0;
-    title.maximumContentSizeCategory = UIContentSizeCategoryAccessibilityLarge;
-
     _heroSubtitle = [UILabel new];
     _heroSubtitle.font = [UIFont preferredFontForTextStyle:UIFontTextStyleCaption1];
     _heroSubtitle.adjustsFontForContentSizeCategory = YES;
     _heroSubtitle.textColor = UIColor.secondaryLabelColor;
-    _heroSubtitle.numberOfLines = 2;
+    _heroSubtitle.numberOfLines = 0;
     _heroSubtitle.text = wq_device_line();
 
     UIButtonConfiguration *quickCfg = [UIButtonConfiguration tintedButtonConfiguration];
@@ -6375,18 +6568,10 @@ static NSString *m7c_tool_title(NSString *key)
     buttons.spacing = 8;
     buttons.alignment = UIStackViewAlignmentCenter;
 
-    UIStackView *text = [[UIStackView alloc] initWithArrangedSubviews:@[_statusPill, title, _heroSubtitle, buttons]];
-    text.axis = UILayoutConstraintAxisVertical;
-    text.alignment = UIStackViewAlignmentLeading;
-    text.spacing = 8;
-
-    WQPrismIconTile *shield = [[WQPrismIconTile alloc] initWithSymbol:@"checkmark.shield.fill" tone:@"mint" size:58];
-    [shield setContentCompressionResistancePriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
-
-    UIStackView *row = [[UIStackView alloc] initWithArrangedSubviews:@[text, shield]];
-    row.axis = UILayoutConstraintAxisHorizontal;
-    row.alignment = UIStackViewAlignmentCenter;
-    row.spacing = 12;
+    UIStackView *row = [[UIStackView alloc] initWithArrangedSubviews:@[_statusPill, _heroSubtitle, buttons]];
+    row.axis = UILayoutConstraintAxisVertical;
+    row.alignment = UIStackViewAlignmentLeading;
+    row.spacing = 10;
     row.translatesAutoresizingMaskIntoConstraints = NO;
     [glass.contentView addSubview:row];
     [NSLayoutConstraint activateConstraints:@[
@@ -6449,8 +6634,10 @@ static NSString *m7c_tool_title(NSString *key)
     _favoritesStack.axis = UILayoutConstraintAxisHorizontal;
     _favoritesStack.spacing = 7;
     [rail addSubview:_favoritesStack];
+    NSLayoutConstraint *height = [rail.heightAnchor constraintEqualToConstant:44];
+    height.priority = UILayoutPriorityRequired - 1;   // allow the empty section to collapse
     [NSLayoutConstraint activateConstraints:@[
-        [rail.heightAnchor constraintEqualToConstant:38],
+        height,
         [_favoritesStack.topAnchor constraintEqualToAnchor:rail.contentLayoutGuide.topAnchor],
         [_favoritesStack.bottomAnchor constraintEqualToAnchor:rail.contentLayoutGuide.bottomAnchor],
         [_favoritesStack.leadingAnchor constraintEqualToAnchor:rail.contentLayoutGuide.leadingAnchor],
@@ -6593,7 +6780,6 @@ static NSString *m7c_tool_title(NSString *key)
         [_containersStack removeArrangedSubview:view];
         [view removeFromSuperview];
     }
-    NSMutableArray<WQPrismCardView *> *cards = [NSMutableArray new];
     for (NSUInteger i = 0; i < _locations.count; i++) {
         NSArray<NSString *> *location = _locations[i];
         if ([location[0] isEqualToString:@"System Data"]) continue;
@@ -6608,16 +6794,7 @@ static NSString *m7c_tool_title(NSString *key)
         card.moreButton.menu = [self containerMenuForIndex:i];
         card.metaLabel.semanticContentAttribute = UISemanticContentAttributeForceLeftToRight;
         card.metaLabel.textAlignment = NSTextAlignmentLeft;
-        [cards addObject:card];
-    }
-    for (NSUInteger i = 0; i < cards.count; i += 2) {
-        WQPrismCardView *left = cards[i];
-        UIView *right = (i + 1 < cards.count) ? cards[i + 1] : [UIView new];
-        UIStackView *row = [[UIStackView alloc] initWithArrangedSubviews:@[left, right]];
-        row.axis = UILayoutConstraintAxisHorizontal;
-        row.spacing = 10;
-        row.distribution = UIStackViewDistributionFillEqually;
-        [_containersStack addArrangedSubview:row];
+        [_containersStack addArrangedSubview:card];
     }
     if (!wq_system_areas_reachable()) {
         UILabel *note = [UILabel new];
@@ -6637,14 +6814,8 @@ static NSString *m7c_tool_title(NSString *key)
         [view removeFromSuperview];
     }
     NSArray<NSDictionary *> *favorites = wq_favorites();
-    if (!favorites.count) {
-        UILabel *empty = [UILabel new];
-        empty.text = WQLocalizedNullable(@"Add a folder from its More menu.");
-        empty.font = [UIFont preferredFontForTextStyle:UIFontTextStyleCaption1];
-        empty.textColor = UIColor.tertiaryLabelColor;
-        [_favoritesStack addArrangedSubview:empty];
-        return;
-    }
+    _favoritesSection.hidden = !favorites.count;
+    if (!favorites.count) return;
     __weak typeof(self) weakSelf = self;
     for (NSDictionary *entry in favorites) {
         NSString *path = entry[@"path"];
@@ -8191,7 +8362,7 @@ static BOOL wq_crashed_last_run_take(void);
 {
     WQTheme *theme = wq_active_theme();
     BOOL accent = [theme appearanceDark:YES].accent || [theme appearanceDark:NO].accent;
-    self.window.tintColor = accent ? wq_theme_accent() : m7c_color(M7CColorAccent);   // M7C10: GitHub blue
+    self.window.tintColor = accent ? wq_theme_accent() : m7c_color(M7CColorAccent);
 }
 
 // A .wqtheme, inspector .zip, .3105 patch or .tendies wallpaper package
@@ -8517,7 +8688,7 @@ static BOOL wq_crashed_last_run_take(void)
 int main(int argc, char *argv[])
 {
     @autoreleasepool {
-        m7c_style_install();   // M7C10: GitHub-dark colors and Open Sans, before any screen
+        m7c_style_install();   // M7C10: ink, mint and Open Sans, before any screen
         // Container folders get their bundle id from the LaunchServices database
         // when the identifier attribute can't be read (iOS 27.2).
         wq_set_container_label_resolver(wq_bundle_id_for_container);

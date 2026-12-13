@@ -29,11 +29,17 @@ These screenshots show M7C10 1.1.0 (2) browsing `/private/var/mobile/Library` on
 
 ![More folders in Library on iOS 27.2.1](screenshots/M7C10-iOS-27.2.1-library-2.png)
 
-### Create a pairing file in M7C10
+### Search by bundle ID
 
-1. Open **Tools → Pairing File** or **Tools → AirLift → Pairing & Transport → Create Pairing File**. Allow **Local Network** access if iOS asks.
-2. When M7C10 shows a code, open **Settings → Privacy & Security → Developer Mode**. Enable Developer Mode and restart if prompted, then choose **Pair with M7C10** and enter the code.
-3. Return to M7C10 after pairing completes. The protected file is saved in AirLift's managed pairing location and is ready to use there. **Export Pairing File** is optional if you also need a copy in Files.
+Tap the search field in a folder and select **Bundle ID**. A partial ID such as `com.apple.io` matches the example filename `com.apple.IOExample.plist`. Folder search and the Apps tab also accept a pasted plist path. The search uses the current listing only. A domain inferred from a plist filename is a search alias and does not establish file ownership.
+
+When there are no direct matches, **Similar Bundle IDs** offers a separate list if a matching namespace has extra components before the last prefix. If the Show filter hides matches, **Show All** clears that filter and keeps your query.
+
+### Pairing status in M7C10
+
+In **Tools → Pairing File**, **Starting** means the request is still pending. The screen reports a timeout after 30 seconds at startup. The confirmation and code screens each allow 2 minutes. **Stop waiting** discards late results.
+
+Confirmation in iOS is a manual step. **Pairing file saved** reports local file presence. It does not confirm a working connection.
 
 Direct pairing requires iOS 27 or later and Local Network access; it does not use a Local VPN. Keep M7C10 open while pairing is active. The pairing file contains device credentials, so only share it with an app you trust. Changing or resetting the passcode can invalidate it. Creating the file does not establish an RSD tunnel or grant root access.
 

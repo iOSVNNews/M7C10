@@ -29,11 +29,17 @@ Hai ảnh dưới đây ghi lại M7C10 1.1.0 (2) trên iPhone 17 Pro Max (`iPho
 
 ![Các thư mục khác trong Library trên iOS 27.2.1](screenshots/M7C10-iOS-27.2.1-library-2.png)
 
-### Tạo pairing file ngay trong M7C10
+### Tìm theo Bundle ID
 
-1. Mở **Tools → Pairing File** hoặc **Tools → AirLift → Pairing & Transport → Create Pairing File**. Cho phép **Mạng cục bộ** nếu iOS hỏi.
-2. Khi M7C10 hiện mã, mở **Cài đặt → Quyền riêng tư & Bảo mật → Chế độ nhà phát triển**. Bật chế độ này và khởi động lại nếu iOS yêu cầu, rồi chọn **Pair with M7C10** và nhập mã.
-3. Khi hoàn tất, quay lại M7C10. App lưu file vào vùng pairing được bảo vệ mà AirLift đang dùng, nên có thể sử dụng ngay trong AirLift. **Xuất tệp Pairing** chỉ cần dùng nếu bạn muốn lưu thêm một bản trong ứng dụng Tệp.
+Chạm ô tìm kiếm trong thư mục, chọn **Bundle ID** rồi nhập một phần mã định danh. Chẳng hạn, `com.apple.io` khớp với tên mẫu `com.apple.IOExample.plist`. Bạn cũng có thể dán đường dẫn đến tệp `.plist` vào ô tìm ở thư mục hoặc tab Ứng dụng. M7C10 chỉ so khớp dữ liệu trong danh sách đang mở. Tên miền lấy từ tên tệp là gợi ý tìm kiếm, không xác nhận ứng dụng nào sở hữu tệp.
+
+Nếu không khớp trực tiếp, **Bundle ID gần đúng** sẽ xuất hiện khi có ID cùng tiền tố và có thêm thành phần ở giữa. Nhấn nút này để xem riêng các gợi ý. Nếu bộ lọc đang ẩn kết quả, **Hiện tất cả** sẽ bỏ bộ lọc và giữ từ khóa.
+
+### Trạng thái ghép đôi trong M7C10
+
+Trong **Công cụ → Tệp Pairing**, trạng thái **Đang khởi động** có nghĩa là yêu cầu chưa sẵn sàng. Nếu sau 30 giây ứng dụng chưa sẵn sàng, màn hình sẽ báo hết thời gian. Ở bước chờ xác nhận hoặc hiển thị mã, mỗi bước có giới hạn 2 phút. Nhấn **Dừng chờ** để bỏ qua phản hồi đến muộn.
+
+Bạn cần tự xác nhận yêu cầu trong iOS. Dòng **Đã lưu tệp** chỉ cho biết có tệp trên máy. Ứng dụng chưa kiểm tra kết nối ở bước này.
 
 Luồng này cần iOS 27 trở lên, quyền Mạng cục bộ và không cần Local VPN. Giữ app mở trong khi ghép đôi. Pairing file chứa thông tin xác thực, nên chỉ chia sẻ với app bạn tin cậy. Đổi hoặc đặt lại mật mã có thể làm file mất hiệu lực. Tạo pairing file không tự tạo tunnel RSD và không cấp quyền root.
 

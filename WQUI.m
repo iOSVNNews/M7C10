@@ -5,6 +5,7 @@
 //
 
 #import "WQUI.h"
+#import "M7C/Host/M7CStyle.h"
 #import "WQScanTask.h"
 #import "WQTheme.h"
 #import "WQAccess.h"
@@ -1119,9 +1120,8 @@ WQPrismPalette *wq_prism_palette(BOOL dark)
     if (plain) {
         // Plain black (dark) or white (light) like the classic design, or the
         // picked color kept dark or pale enough for text.
-        // M7C10: GitHub's page colors.
         UIColor *color = custom ? wq_tinted(custom, dark, dark ? 0.32 : 0.14, 1)
-                                : (dark ? [UIColor colorWithRed:0x0D / 255.0 green:0x11 / 255.0 blue:0x17 / 255.0 alpha:1]
+                                : (dark ? m7c_color(M7CColorCanvas)
                                         : [UIColor colorWithRed:0xF6 / 255.0 green:0xF8 / 255.0 blue:0xFA / 255.0 alpha:1]);
         p.baseTop = p.baseBottom = color;
         p.glows = @[];
@@ -1142,9 +1142,10 @@ WQPrismPalette *wq_prism_palette(BOOL dark)
         p.glows = glows;
         return p;
     }
-    // M7C10: a flat GitHub page, no gradient and no glows.
+    // A quiet navy gradient behind the default home and folders.
     if (dark) {
-        p.baseTop = p.baseBottom = [UIColor colorWithRed:0x0D / 255.0 green:0x11 / 255.0 blue:0x17 / 255.0 alpha:1];
+        p.baseTop = [UIColor colorWithRed:0.055 green:0.105 blue:0.16 alpha:1];
+        p.baseBottom = m7c_color(M7CColorCanvas);
     } else {
         p.baseTop = p.baseBottom = [UIColor colorWithRed:0xF6 / 255.0 green:0xF8 / 255.0 blue:0xFA / 255.0 alpha:1];
     }

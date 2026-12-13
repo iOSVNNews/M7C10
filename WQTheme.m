@@ -4,6 +4,7 @@
 //
 
 #import "WQTheme.h"
+#import "M7C/Host/M7CStyle.h"
 #import "WQUI.h"
 #import "WQAccess.h"
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
@@ -311,7 +312,8 @@ UIColor *wq_theme_accent(void)
     return [UIColor colorWithDynamicProvider:^UIColor *(UITraitCollection *traits) {
         WQTheme *theme = wq_active_theme();
         UIColor *accent = [theme appearanceDark:traits.userInterfaceStyle == UIUserInterfaceStyleDark].accent;
-        return accent ?: [UIColor colorWithRed:0.37 green:0.50 blue:1.0 alpha:1.0];
+        return accent ?: (traits.userInterfaceStyle == UIUserInterfaceStyleDark ? m7c_color(M7CColorAccent)
+            : [UIColor colorWithRed:0.01 green:0.42 blue:0.39 alpha:1]);
     }];
 }
 
