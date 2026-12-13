@@ -215,6 +215,9 @@ struct AirLiftTweaksView: View {
             .onAppear {
                 reloadState()
             }
+            .onReceive(M7CPairingController.shared.$hasPairingFile) { _ in
+                pairingMetadata = transport.inspectPairingFile()
+            }
             .onDisappear {
                 scanTask?.cancel()
             }
@@ -230,8 +233,8 @@ struct AirLiftTweaksView: View {
                     AppRowIcon(
                         systemName: externalProviderName != nil
                             ? "bolt.horizontal.circle.fill"
-                            : (pairingMetadata != nil ? "checkmark.shield.fill" : "antenna.radiowaves.left.and.right"),
-                        tint: (externalProviderName != nil || pairingMetadata != nil) ? .green : .orange
+                            : (pairingMetadata != nil ? "doc.fill" : "antenna.radiowaves.left.and.right"),
+                        tint: externalProviderName != nil ? .green : (pairingMetadata != nil ? AppTheme.accent : .orange)
                     )
                     VStack(alignment: .leading, spacing: 2) {
                         Text(transportStatusTitle)
@@ -531,7 +534,7 @@ struct AirLiftTweaksView: View {
         if let reachable = detectedInterfaces.first(where: \.isReachable) {
             return "\(reachable.name) · \(reachable.address)"
         }
-        return language.text("m7c.airlift.waiting_provider")
+        return language.text(pairingMetadata != nil ? "m7c.pairing.saved" : "m7c.airlift.waiting_provider")
     }
 
     private var callStatusTitle: String {

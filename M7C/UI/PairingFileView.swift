@@ -12,17 +12,21 @@ final class M7CPairingController: NSObject, ObservableObject, NetServiceDelegate
     static let shared = M7CPairingController()
     private static let taskIdentifier = "vn.iosvn.m7c10.pairing"
 
-    enum Phase: Equatable {
-        case idle
-        case requestingLocalNetwork
-        case starting
-        case waiting
-        case showingPIN(String)
-        case paired(String)
-        case failed(String)
+    private var waitTask: Task<Void, Never>?
+    @Published private(set) var phase: M7CPairingPhase = .idle {
+        didSet {
+            guard oldValue != phase else { return }
+            waitTask?.cancel()
+            waitTask = nil
+            guard let limit = phase.waitLimit else { return }
+            waitTask = Task { @MainActor [weak self] in
+                do { try await Task.sleep(for: .seconds(limit.seconds)) }
+                catch { return }
+                guard !Task.isCancelled else { return }
+                self?.abandonPairing(message: AppLanguage.current.text(limit.message))
+            }
+        }
     }
-
-    @Published private(set) var phase: Phase = .idle
     @Published private(set) var hasPairingFile = M7CPairingStore.hasPairingFile
 
     private let localNetwork = M7CPairingLocalNetworkAuthorization()
@@ -30,7 +34,7 @@ final class M7CPairingController: NSObject, ObservableObject, NetServiceDelegate
     private var continuedTask: BGContinuedProcessingTask?
     private var taskRegistered = false
     private var pairingStarted = false
-    private var pairingWorkerRunning = false
+    @Published private(set) var pairingWorkerRunning = false
     private var userCancelled = false
     private var activeAttemptID: UUID?
     private var finishedTaskIDs = Set<ObjectIdentifier>()
@@ -91,6 +95,20 @@ final class M7CPairingController: NSObject, ObservableObject, NetServiceDelegate
         }
     }
 
+    func stopWaiting() {
+        guard phase.waitLimit != nil else { return }
+        abandonPairing(message: AppLanguage.current.text("m7c.pairing.stopped"))
+    }
+
+    func refreshFileStatus() {
+        guard !isPairing else { return }
+        let saved = M7CPairingStore.hasPairingFile
+        if saved != hasPairingFile {
+            hasPairingFile = saved
+            phase = .idle
+        }
+    }
+
     private func abandonPairing(message: String) {
         userCancelled = true
         activeAttemptID = nil
@@ -137,7 +155,7 @@ final class M7CPairingController: NSObject, ObservableObject, NetServiceDelegate
     }
 
     private func run(task: BGContinuedProcessingTask?) {
-        guard !userCancelled else {
+        guard !userCancelled, phase == .starting else {
             task?.setTaskCompleted(success: false)
             return
         }
@@ -149,9 +167,9 @@ final class M7CPairingController: NSObject, ObservableObject, NetServiceDelegate
         continuedTask = task
         task?.progress.totalUnitCount = 100
         task?.progress.completedUnitCount = 5
-        task?.expirationHandler = { [weak self] in
-            Task { @MainActor [weak self] in
-                guard let self else { return }
+        task?.expirationHandler = { [weak self, weak task] in
+            Task { @MainActor [weak self, weak task] in
+                guard let self, let task, self.continuedTask === task, self.pairingStarted else { return }
                 self.abandonPairing(message: AppLanguage.current.text("m7c.pairing.background_expired"))
             }
         }
@@ -257,6 +275,7 @@ final class M7CPairingController: NSObject, ObservableObject, NetServiceDelegate
     nonisolated func netServiceDidPublish(_ sender: NetService) {
         Task { @MainActor [weak self] in
             guard let self, self.netService === sender, self.pairingStarted else { return }
+            guard self.phase.canShowWaiting else { return }
             self.phase = .waiting
             if #available(iOS 26.0, *) {
                 self.continuedTask?.progress.completedUnitCount = 20
@@ -447,14 +466,29 @@ struct PairingFileView: View {
         NavigationStack {
             List {
                 Section(language.text("m7c.pairing.status_title")) {
-                    statusText
+                    HStack(alignment: .top, spacing: 12) {
+                        if controller.phase.waitLimit != nil || controller.phase == .requestingLocalNetwork {
+                            ProgressView().controlSize(.small)
+                        }
+                        statusText
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                     if case .showingPIN(let pin) = controller.phase {
                         Text(pin)
                             .font(.system(.title, design: .monospaced).weight(.bold))
                             .foregroundStyle(AppTheme.accent)
+                            .privacySensitive()
                             .accessibilityLabel(language.text("m7c.pairing.pin_accessibility", pin))
                     }
-                    if !controller.isPairing {
+                    if controller.phase.waitLimit != nil {
+                        Button(language.text("m7c.pairing.stop"), role: .cancel) {
+                            controller.stopWaiting()
+                        }
+                    } else if controller.pairingWorkerRunning {
+                        Text(language.text("m7c.pairing.finishing"))
+                            .font(.m7c(.footnote))
+                            .foregroundStyle(.secondary)
+                    } else if !controller.isPairing {
                         Button {
                             controller.start()
                         } label: {
@@ -462,7 +496,7 @@ struct PairingFileView: View {
                         }
                         .disabled(!isSupported)
                     }
-                    if controller.hasPairingFile {
+                    if controller.hasPairingFile && !controller.isPairing {
                         Button {
                             exportingPairingFile = true
                         } label: {
@@ -475,10 +509,12 @@ struct PairingFileView: View {
                         }
                     }
                 }
-                Section(language.text("m7c.pairing.steps_title")) {
-                    Text(language.text("m7c.pairing.steps"))
-                        .font(.m7c(.footnote))
-                        .foregroundStyle(AppTheme.textMuted)
+                if !controller.isPairing {
+                    Section(language.text("m7c.pairing.steps_title")) {
+                        Text(language.text(isSupported ? "m7c.pairing.steps" : "m7c.pairing.ios27_required"))
+                            .font(.m7c(.footnote))
+                            .foregroundStyle(AppTheme.textMuted)
+                    }
                 }
                 Section(language.text("m7c.pairing.security_title")) {
                     Text(language.text("m7c.pairing.security"))
@@ -488,6 +524,7 @@ struct PairingFileView: View {
             }
             .listStyle(.insetGrouped)
             .m7cList()
+            .onAppear { controller.refreshFileStatus() }
             .navigationTitle(language.text("m7c.pairing.title"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

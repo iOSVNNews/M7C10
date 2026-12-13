@@ -261,7 +261,7 @@
 "m7c.airlift.footer.flags" = "合并开关到 /var/preferences/FeatureFlags/Global.plist。";
 "m7c.airlift.provider_active" = "传输提供者";
 "m7c.airlift.provider_codex_subtitle" = "已启用免 LocalVPN 的 StikDebug 会话";
-"m7c.airlift.pairing_ready" = "配对已就绪";
+"m7c.airlift.pairing_ready" = "已保存配对文件";
 "m7c.airlift.pairing_needed" = "需要配对文件";
 "m7c.airlift.waiting_provider" = "等待 StikDebug 免 VPN 接口或导入 pairingFile.plist";
 "m7c.airlift.custom_host" = "自定义目标主机";
@@ -384,3 +384,15 @@
 "m7c.browser.related" = "相近的 Bundle ID";
 "m7c.browser.hidden" = "“显示”筛选条件隐藏了匹配项。";
 "m7c.browser.no_bundle" = "此文件夹中没有匹配的 ID。仅搜索已列出的 ID 和 .plist 文件名。";
+"m7c.pairing.empty" = "未保存配对文件。";
+"m7c.pairing.saved" = "文件已保存，尚未验证连接。";
+"m7c.pairing.starting" = "正在启动请求，请留在 M7C10 中等待就绪。";
+"m7c.pairing.waiting" = "正在等待你在 iOS 中确认请求。如需配对码，将在此显示。";
+"m7c.pairing.done" = "已保存 %@ 的配对文件。";
+"m7c.pairing.steps" = "需要 iOS 27 或更高版本。发起请求并等待状态更新，然后亲自在 iOS 中确认。";
+"m7c.pairing.start_timeout" = "请求在 30 秒内未就绪，未确认新的配对。";
+"m7c.pairing.confirm_timeout" = "2 分钟内未收到确认，请求已过期。";
+"m7c.pairing.stop" = "停止等待";
+"m7c.pairing.stopped" = "已停止等待，稍后的响应将被忽略。";
+"m7c.pairing.finishing" = "上一个任务仍在结束中。若长时间未结束，请关闭并重新打开 M7C10。";
+"m7c.pairing.enter_pin" = "请在 iOS 中确认此配对码。";

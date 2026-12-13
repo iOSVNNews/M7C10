@@ -11,6 +11,7 @@ on:
       - "WQUI.m"
       - "*.lproj/M7C3105.strings"
       - "tests/M7CBrowserSearchTests.m"
+      - "tests/M7CPairingPhaseTests.swift"
       - ".github/workflows/browser-ui.yml"
 permissions:
   contents: read
@@ -28,6 +29,10 @@ jobs:
           xcrun --sdk macosx clang -fobjc-arc -fmodules -Wall -Wextra -Werror -I. \
             tests/M7CBrowserSearchTests.m -framework Foundation -o "$RUNNER_TEMP/search-tests"
           "$RUNNER_TEMP/search-tests"
+      - name: Check pairing screen states
+        run: |
+          xcrun --sdk macosx swiftc M7C/UI/PairingPhase.swift tests/M7CPairingPhaseTests.swift -o "$RUNNER_TEMP/phase-tests"
+          "$RUNNER_TEMP/phase-tests"
       - name: Check UIKit source with the iOS SDK
         run: |
           xcrun --sdk iphoneos clang -fsyntax-only -fobjc-arc -fmodules -arch arm64 \
