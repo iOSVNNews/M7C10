@@ -1,6 +1,6 @@
 import SwiftUI
 
-// M7C10: Ink and mint colors and Open Sans (see M7C/Host/M7CStyle.m for UIKit).
+// M7C10: Editorial palette and Open Sans body text (see M7C/Host/M7CStyle.m for UIKit).
 enum AppTheme {
     static func rgb(_ value: UInt32) -> Color {
         Color(
@@ -11,11 +11,12 @@ enum AppTheme {
     }
 
     static let accent = rgb(0x52DEC6)
-    static let pageBackground = rgb(0x0B101D)
-    static let surface = rgb(0x131D2E)
+    static let pageBackground = rgb(0x0F171A)
+    static let surface = rgb(0x1A292A)
     static let raised = rgb(0x1D2C40)
-    static let border = rgb(0x283850)
-    static let textMuted = rgb(0xA2B3C8)
+    static let border = rgb(0x405755)
+    static let textMuted = rgb(0xB5C8C2)
+    static let copper = rgb(0xFFBA7A)
     static let consoleBackground = rgb(0x131D2E)
     static let pageInset: CGFloat = 16
     static let rowIconSize: CGFloat = 17
@@ -26,7 +27,7 @@ enum AppTheme {
     static let appIconSize: CGFloat = 32
     static let emptyIconSize: CGFloat = 30
     static let selectionIconSize: CGFloat = 18
-    static let contentCardCornerRadius: CGFloat = 16
+    static let contentCardCornerRadius: CGFloat = 20
     static let contentCardInset: CGFloat = 16
     static let contentCardPadding: CGFloat = 16
 }
@@ -37,7 +38,20 @@ struct AppCardBorder: View {
             cornerRadius: AppTheme.contentCardCornerRadius,
             style: .continuous
         )
-        .strokeBorder(AppTheme.border, lineWidth: 1)
+        // A short copper highlight at the paper edge, not a control state.
+        .strokeBorder(
+            LinearGradient(
+                stops: [
+                    .init(color: AppTheme.border, location: 0),
+                    .init(color: AppTheme.border, location: 0.78),
+                    .init(color: AppTheme.copper.opacity(0.62), location: 0.9),
+                    .init(color: AppTheme.border, location: 1)
+                ],
+                startPoint: .bottomLeading,
+                endPoint: .topTrailing
+            ),
+            lineWidth: 1
+        )
         .accessibilityHidden(true)
     }
 }

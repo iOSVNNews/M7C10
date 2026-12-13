@@ -2,7 +2,7 @@
 //  M7CStyle.m
 //  M7C10
 //
-//  Ink and mint palette and Open Sans, applied app-wide:
+//  Editorial ink palette and Open Sans body text, applied app-wide:
 //  - the semantic UIKit colors (backgrounds, labels, separators) answer with
 //    the palette, so every screen follows without being rewritten;
 //  - text set on labels, fields and text views in the system font is shown
@@ -24,19 +24,19 @@ static UIColor *m7c_rgb(uint32_t rgb)
 UIColor *m7c_color(M7CColor which)
 {
     switch (which) {
-        case M7CColorCanvas:     return m7c_rgb(0x0B101D);
-        case M7CColorSurface:    return m7c_rgb(0x131D2E);
+        case M7CColorCanvas:     return m7c_rgb(0x0F171A);
+        case M7CColorSurface:    return m7c_rgb(0x1A292A);
         case M7CColorRaised:     return m7c_rgb(0x1D2C40);
-        case M7CColorBorder:     return m7c_rgb(0x283850);
-        case M7CColorText:       return m7c_rgb(0xEDF4FF);
-        case M7CColorTextMuted:  return m7c_rgb(0xA2B3C8);
-        case M7CColorTextSubtle: return m7c_rgb(0x8294AC);
+        case M7CColorBorder:     return m7c_rgb(0x405755);
+        case M7CColorText:       return m7c_rgb(0xF7F2E7);
+        case M7CColorTextMuted:  return m7c_rgb(0xB5C8C2);
+        case M7CColorTextSubtle: return m7c_rgb(0x99ADA7);
         case M7CColorAccent:     return m7c_rgb(0x52DEC6);
         case M7CColorSuccess:    return m7c_rgb(0x72DBAD);
         case M7CColorWarning:    return m7c_rgb(0xFFB26C);
         case M7CColorDanger:     return m7c_rgb(0xFF777D);
     }
-    return m7c_rgb(0x0B101D);
+    return m7c_rgb(0x0F171A);
 }
 
 #pragma mark - Font
@@ -163,18 +163,29 @@ static void m7c_swizzle_class(Class cls, SEL original, SEL replacement)
 
 #pragma mark - Install
 
+// Match the About masthead, without changing body, tab or button typography.
+static UIFont *m7c_editorial_title(CGFloat size, UIFontWeight weight)
+{
+    if (@available(iOS 13.0, *)) {
+        UIFont *base = [UIFont systemFontOfSize:size weight:weight];
+        UIFontDescriptor *face = [base.fontDescriptor fontDescriptorWithDesign:UIFontDescriptorSystemDesignSerif];
+        if (face) return [UIFont fontWithDescriptor:face size:size];
+    }
+    return m7c_font(size, weight);
+}
+
 static void m7c_style_bars(void)
 {
-    UIColor *bar = m7c_color(M7CColorCanvas);
-    UIColor *line = m7c_color(M7CColorRaised);
+    UIColor *bar = m7c_rgb(0x0E2E30);
+    UIColor *line = m7c_color(M7CColorBorder);
 
     UINavigationBarAppearance *nav = [UINavigationBarAppearance new];
     [nav configureWithOpaqueBackground];
     nav.backgroundColor = bar;
     nav.shadowColor = line;
-    nav.titleTextAttributes = @{NSFontAttributeName: m7c_font(17, UIFontWeightSemibold),
+    nav.titleTextAttributes = @{NSFontAttributeName: m7c_editorial_title(17, UIFontWeightSemibold),
                                 NSForegroundColorAttributeName: m7c_color(M7CColorText)};
-    nav.largeTitleTextAttributes = @{NSFontAttributeName: m7c_font(30, UIFontWeightBold),
+    nav.largeTitleTextAttributes = @{NSFontAttributeName: m7c_editorial_title(30, UIFontWeightBold),
                                      NSForegroundColorAttributeName: m7c_color(M7CColorText)};
     UIBarButtonItemAppearance *buttons = [UIBarButtonItemAppearance new];
     buttons.normal.titleTextAttributes = @{NSFontAttributeName: m7c_font(16, UIFontWeightRegular)};
