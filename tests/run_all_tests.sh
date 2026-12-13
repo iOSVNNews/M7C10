@@ -81,6 +81,7 @@ compile_run() {
 }
 
 compile_run WQCoreTests WQCore.m tests/WQCoreTests.m
+compile_run M7CBrowserSearchTests tests/M7CBrowserSearchTests.m
 compile_run WQAccessSafetyTests tests/WQAccessSafetyTests.m
 compile_run WQAccessMutationTests WQLocalization.m tests/WQAccessMutationTests.m WQCore.m
 compile_run WQAccessTreeTests WQLocalization.m tests/WQAccessTreeTests.m WQCore.m

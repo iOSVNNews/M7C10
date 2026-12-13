@@ -462,3 +462,7 @@
 "patch.copy_share_code" = "Copy Share Code";
 "patch.share_code_copied" = "The patch share code has been copied to your clipboard.";
 "patch.error.share_code_too_large" = "This patch is larger than 2 MB. Use Export .3105 to share it as a file instead.";
+
+"m7c.browser.related" = "Similar Bundle IDs";
+"m7c.browser.hidden" = "Some matches are hidden by the Show filter.";
+"m7c.browser.no_bundle" = "No matching ID in this folder. Search checks the IDs and .plist names already listed here.";

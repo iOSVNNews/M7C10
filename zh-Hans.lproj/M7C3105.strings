@@ -380,3 +380,7 @@
 "patch.copy_share_code" = "复制分享码";
 "patch.share_code_copied" = "已将补丁分享码复制到剪贴板。";
 "patch.error.share_code_too_large" = "补丁包大于 2 MB，请改用“导出 .3105”以文件形式分享。";
+
+"m7c.browser.related" = "相近的 Bundle ID";
+"m7c.browser.hidden" = "“显示”筛选条件隐藏了匹配项。";
+"m7c.browser.no_bundle" = "此文件夹中没有匹配的 ID。仅搜索已列出的 ID 和 .plist 文件名。";

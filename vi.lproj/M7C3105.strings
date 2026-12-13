@@ -462,3 +462,7 @@
 "patch.copy_share_code" = "Sao chép mã chia sẻ";
 "patch.share_code_copied" = "Đã sao chép mã chia sẻ bản vá vào bảng nhớ tạm.";
 "patch.error.share_code_too_large" = "Bản vá lớn hơn 2 MB. Hãy dùng Xuất .3105 để chia sẻ dạng tệp.";
+
+"m7c.browser.related" = "Bundle ID gần đúng";
+"m7c.browser.hidden" = "Bộ lọc Hiển thị đang ẩn các mục phù hợp.";
+"m7c.browser.no_bundle" = "Không có ID khớp trong thư mục này. M7C10 tìm theo ID và tên tệp .plist đã tải.";

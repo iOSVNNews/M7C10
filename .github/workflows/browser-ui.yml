@@ -1,0 +1,46 @@
+name: Browser UI
+on:
+  push:
+    branches: ["ui/**"]
+    paths:
+      - "main.m"
+      - "M7C/Host/M7CBrowserSearch.h"
+      - "M7C/Host/M7CStyle.*"
+      - "M7C/UI/*.swift"
+      - "WQTheme.m"
+      - "WQUI.m"
+      - "*.lproj/M7C3105.strings"
+      - "tests/M7CBrowserSearchTests.m"
+      - ".github/workflows/browser-ui.yml"
+permissions:
+  contents: read
+
+jobs:
+  browser:
+    runs-on: macos-26
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Exercise local name and bundle filtering
+        run: |
+          xcrun --sdk macosx clang -fobjc-arc -fmodules -Wall -Wextra -Werror -I. \
+            tests/M7CBrowserSearchTests.m -framework Foundation -o "$RUNNER_TEMP/search-tests"
+          "$RUNNER_TEMP/search-tests"
+      - name: Check UIKit source with the iOS SDK
+        run: |
+          xcrun --sdk iphoneos clang -fsyntax-only -fobjc-arc -fmodules -arch arm64 \
+            -miphoneos-version-min=26.0 -Wall -Wextra -Werror -I. \
+            main.m WQUI.m WQTheme.m M7C/Host/M7CStyle.m
+      - name: Check Swift types without linking or packaging
+        run: |
+          xcrun --sdk iphoneos swiftc -typecheck -target arm64-apple-ios26.0 \
+            -sdk "$(xcrun --sdk iphoneos --show-sdk-path)" -module-name M7C3105 \
+            -swift-version 5 -import-objc-header M7C/M7C-Bridging.h \
+            M7C/Engine/*.swift M7C/UI/*.swift M7C/Host/*.swift
+      - name: Check presentation and translations
+        run: |
+          python3 tests/browser_ui_regressions.py
+          python3 tests/test_localization.py
+          for file in *.lproj/M7C3105.strings; do plutil -lint "$file"; done
