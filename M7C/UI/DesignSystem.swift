@@ -1,6 +1,6 @@
 import SwiftUI
 
-// M7C10: GitHub-dark colors and Open Sans (see M7C/Host/M7CStyle.m for UIKit).
+// M7C10: Ink and mint colors and Open Sans (see M7C/Host/M7CStyle.m for UIKit).
 enum AppTheme {
     static func rgb(_ value: UInt32) -> Color {
         Color(
@@ -10,13 +10,13 @@ enum AppTheme {
         )
     }
 
-    static let accent = rgb(0x2F81F7)
-    static let pageBackground = rgb(0x0D1117)
-    static let surface = rgb(0x161B22)
-    static let raised = rgb(0x21262D)
-    static let border = rgb(0x30363D)
-    static let textMuted = rgb(0x8B949E)
-    static let consoleBackground = rgb(0x161B22)
+    static let accent = rgb(0x52DEC6)
+    static let pageBackground = rgb(0x0B101D)
+    static let surface = rgb(0x131D2E)
+    static let raised = rgb(0x1D2C40)
+    static let border = rgb(0x283850)
+    static let textMuted = rgb(0xA2B3C8)
+    static let consoleBackground = rgb(0x131D2E)
     static let pageInset: CGFloat = 16
     static let rowIconSize: CGFloat = 17
     static let rowIconFrame: CGFloat = 28
@@ -26,7 +26,7 @@ enum AppTheme {
     static let appIconSize: CGFloat = 32
     static let emptyIconSize: CGFloat = 30
     static let selectionIconSize: CGFloat = 18
-    static let contentCardCornerRadius: CGFloat = 12
+    static let contentCardCornerRadius: CGFloat = 16
     static let contentCardInset: CGFloat = 16
     static let contentCardPadding: CGFloat = 16
 }
@@ -148,7 +148,7 @@ extension Font {
     }
 }
 
-// M7C10: lists on the flat GitHub page with GitHub cells.
+// M7C10: ink canvas with raised list sections.
 extension View {
     func m7cList() -> some View {
         scrollContentBackground(.hidden)
