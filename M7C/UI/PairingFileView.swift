@@ -33,6 +33,8 @@ final class M7CPairingController: NSObject, ObservableObject, NetServiceDelegate
     private let localNetwork = M7CPairingLocalNetworkAuthorization()
     private var netService: NetService?
     private var continuedTask: BGContinuedProcessingTask?
+    private var continuedFallbackTask: Task<Void, Never>?
+    private var fallbackBackgroundTaskID: UIBackgroundTaskIdentifier = .invalid
     private var taskRegistered = false
     private var pairingStarted = false
     @Published private(set) var pairingWorkerRunning = false
@@ -112,11 +114,14 @@ final class M7CPairingController: NSObject, ObservableObject, NetServiceDelegate
     private func abandonPairing(message: String) {
         userCancelled = true
         activeAttemptID = nil
+        continuedFallbackTask?.cancel()
+        continuedFallbackTask = nil
         localNetwork.cancel()
         if #available(iOS 26.0, *) {
             BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: Self.taskIdentifier)
         }
         stopAdvertising()
+        endFallbackBackgroundTask()
         if let continuedTask { finish(task: continuedTask, success: false) }
         pairingStarted = false
         phase = .failed(message)
@@ -133,8 +138,12 @@ final class M7CPairingController: NSObject, ObservableObject, NetServiceDelegate
     }
 
     private func submitContinuedTask() {
+        phase = .starting
+        continuedFallbackTask?.cancel()
+        continuedFallbackTask = nil
+
         guard #available(iOS 26.0, *) else {
-            phase = .failed(AppLanguage.current.text("m7c.pairing.ios27_required"))
+            startFallbackPairing()
             return
         }
         let request = BGContinuedProcessingTaskRequest(
@@ -142,26 +151,68 @@ final class M7CPairingController: NSObject, ObservableObject, NetServiceDelegate
             title: "M7C10 Pairing",
             subtitle: "Waiting for Developer Mode confirmation"
         )
-        // Pairing must start now in response to the foreground user action;
-        // if iOS can't start it immediately, let the user retry explicitly.
+        // Prefer BGContinuedProcessingTask when available, but fall back
+        // immediately to an in-process UIBackgroundTask if iOS defers or
+        // rejects continued-processing scheduling (common without the
+        // continued-processing entitlement / on sideloaded builds).
         request.strategy = .fail
-        phase = .starting
         do {
             try BGTaskScheduler.shared.submit(request)
+            continuedFallbackTask = Task { @MainActor [weak self] in
+                do { try await Task.sleep(for: .milliseconds(350)) }
+                catch { return }
+                guard !Task.isCancelled, let self,
+                      !self.userCancelled, self.phase == .starting, !self.pairingStarted else { return }
+                m7c_log("pairing: continued-processing task did not start promptly; falling back to foreground execution")
+                self.startFallbackPairing()
+            }
         } catch {
-            m7c_log("pairing: continued-processing task unavailable: \(error.localizedDescription)")
-            phase = .failed(AppLanguage.current.text("m7c.pairing.background_failed"))
+            m7c_log("pairing: continued-processing task unavailable (\(error.localizedDescription)); falling back to foreground execution")
+            startFallbackPairing()
         }
     }
 
+    private func startFallbackPairing() {
+        guard !userCancelled, phase == .starting, !pairingStarted else { return }
+        continuedFallbackTask?.cancel()
+        continuedFallbackTask = nil
+        if #available(iOS 26.0, *) {
+            BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: Self.taskIdentifier)
+        }
+        beginFallbackBackgroundTask()
+        run(task: nil)
+    }
+
+    private func beginFallbackBackgroundTask() {
+        guard fallbackBackgroundTaskID == .invalid else { return }
+        fallbackBackgroundTaskID = UIApplication.shared.beginBackgroundTask(withName: Self.taskIdentifier) { [weak self] in
+            Task { @MainActor [weak self] in
+                self?.endFallbackBackgroundTask()
+            }
+        }
+    }
+
+    private func endFallbackBackgroundTask() {
+        guard fallbackBackgroundTaskID != .invalid else { return }
+        let id = fallbackBackgroundTaskID
+        fallbackBackgroundTaskID = .invalid
+        UIApplication.shared.endBackgroundTask(id)
+    }
+
     private func run(task: BGContinuedProcessingTask?) {
+        continuedFallbackTask?.cancel()
+        continuedFallbackTask = nil
         guard !userCancelled, phase == .starting else {
             task?.setTaskCompleted(success: false)
+            endFallbackBackgroundTask()
             return
         }
         guard !pairingStarted else {
             task?.setTaskCompleted(success: false)
             return
+        }
+        if task != nil {
+            endFallbackBackgroundTask()
         }
         pairingStarted = true
         continuedTask = task
@@ -244,12 +295,14 @@ final class M7CPairingController: NSObject, ObservableObject, NetServiceDelegate
             activeAttemptID = nil
             pairingStarted = false
             pairingWorkerRunning = false
+            endFallbackBackgroundTask()
             phase = .failed(error.localizedDescription)
             finish(task: task, success: false)
         }
     }
 
     private func finish(task: BGContinuedProcessingTask?, success: Bool) {
+        endFallbackBackgroundTask()
         guard let task, continuedTask === task else { return }
         continuedTask = nil
         task.expirationHandler = nil
