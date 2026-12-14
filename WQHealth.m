@@ -5,7 +5,7 @@
 
 #import "WQHealth.h"
 #import "WQAccess.h"
-#import "WQHotd0gBridge.h"
+#import "WQHotdog.h"
 #import "WQAppsSupport.h"
 #import "WQLaunchServices.h"
 #import "WQLocalization.h"
@@ -92,33 +92,54 @@ NSArray<WQHealthCheck *> *wq_health_run(void (^stage)(NSString *))
     if (stage) stage(WQLocalized(@"Checking the App Group…"));
     NSString *group = wq_app_group();
     BOOL hasMHA = wq_has_mobile_house_arrest();
-    BOOL hasHotd0g = wq_has_hotd0g();
-    wq_log(@"health: hotd0g -> %@", wq_hotd0g_status_summary());
+    BOOL worseQueryOS = wq_worse_query_supported_os();
+    BOOL hotdogInstead = !group && !hasMHA && worseQueryOS && wq_access_route() != WQAccessRouteWorseQueryOnly &&
+        wq_hotdog_available();
+    if (hotdogInstead) wq_log(@"health: no App Group, so worse_query can't run; using hotd0g instead");
+    BOOL groupNeeded = worseQueryOS && !hotdogInstead && !hasMHA;
+    BOOL canAccess = group || !groupNeeded;
     if (hasMHA && !group) {
         [checks addObject:wq_check(@"App Group", WQHealthOK, @"MobileHouseArrest (ContainerManager)")];
-    } else if (hasHotd0g && (!group || patched)) {
-        [checks addObject:wq_check(@"App Group", WQHealthOK, @"hotd0g (VoiceShortcuts / iOS 15–27.3 RC)")];
     } else {
-        [checks addObject:wq_check(@"App Group", group ? WQHealthOK : WQHealthFailed,
-            group ?: WQLocalized(@"Missing: the tool that signed WQ Files removed it. Re-install with AltStore, SideStore or Impactor."))];
+        [checks addObject:wq_check(@"App Group", group ? WQHealthOK : groupNeeded ? WQHealthFailed : WQHealthSkipped,
+            group ?: groupNeeded ? WQLocalized(@"Missing: the tool that signed WQ Files removed it. Re-install with AltStore, SideStore or Impactor.")
+                   : hotdogInstead ? WQLocalized(@"Missing, so worse_query can't run: WQ Files uses hotd0g instead, which doesn't use the App Group.")
+                                 : WQLocalized(@"Not needed: on this iOS version WQ Files uses hotd0g, which doesn't use the App Group."))];
+    }
+
+    if (!hasMHA && (hotdogInstead || !worseQueryOS)) {
+        NSTimeInterval took = 0;
+        NSString *why = nil;
+        WQHotdogServiceState service = wq_hotdog_probe_service(&took, &why);
+        NSString *state = service == WQHotdogServiceAnswering ? [NSString stringWithFormat:@"answering (%.2f s)", took]
+            : service == WQHotdogServiceNotRunning ? @"not running (the connection was cut off)"
+            : service == WQHotdogServiceNotAnswering ? [NSString stringWithFormat:@"not answering (no reply in %.0f s)", took]
+            : service == WQHotdogServiceRefusing ? @"refusing requests (stuck until the device restarts)"
+            : @"state unknown";
+        wq_log(@"health: Siri Shortcuts service (siriactionsd): %@%@", state,
+               why.length && service != WQHotdogServiceAnswering ? [NSString stringWithFormat:@" [%@]", why] : @"");
     }
 
     // 2. Other apps' folders.
     if (stage) stage(WQLocalized(@"Finding other apps' folders…"));
     NSString *home = [NSHomeDirectory() stringByResolvingSymlinksInPath];
-    BOOL canQueryApps = (group != nil && !patched) || hasMHA || hasHotd0g;
-    NSArray<NSString *> *containers = canQueryApps
+    NSArray<NSString *> *containers = canAccess
         ? wq_enumerate(@"/private/var/mobile/Containers/Data/Application", 0, nil, nil)
         : nil;
     if (!containers.count && hasMHA) {
         containers = wq_mcm_fallback_enumerate(@"/private/var/mobile/Containers/Data/Application");
     }
-    if (!containers.count && hasHotd0g) {
-        containers = wq_hotd0g_fallback_enumerate(@"/private/var/mobile/Containers/Data/Application");
-    }
     NSArray<NSString *> *sample = wq_health_sample(containers ?: @[], home, 8);
     WQHealthCheck *folders;
-    if (!canQueryApps) folders = wq_check(@"Other apps' folders", WQHealthSkipped, WQLocalized(@"Needs the App Group."));
+    if (!canAccess) folders = wq_check(@"Other apps' folders", WQHealthSkipped, WQLocalized(@"Needs the App Group."));
+    else if (!containers && !hasMHA && !wq_worse_query_available() && wq_hotdog_identity_problem())
+        folders = wq_check(@"Other apps' folders", WQHealthFailed, wq_hotdog_identity_problem());
+    else if (!containers && !hasMHA && !wq_worse_query_available() && wq_hotdog_service_refused())
+        folders = wq_check(@"Other apps' folders", WQHealthFailed,
+            WQLocalized(@"The Siri Shortcuts service, which hotd0g goes through, isn't answering: it isn't running or got stuck (for example after many folders were opened). Restart the device, then open WQ Files again. On a jailbroken device, killing siriactionsd (for example with CocoaTop) does the same: it starts again on the next connection."));
+    else if (!containers && !hasMHA && !wq_worse_query_available())
+        folders = wq_check(@"Other apps' folders", WQHealthFailed,
+            WQLocalizedFormat(@"hotd0g is the only access route on this iOS version and couldn't list them: %@. Open Settings → Troubleshooting → hotd0g Local Setup, and see Log.", wq_hotdog_status()));
     else if (!containers && wq_full_scan_was_declined())
         folders = wq_check(@"Other apps' folders", WQHealthSkipped, WQLocalized(@"The scan for them was declined; Apps and the Cache Cleaner stay empty until it runs."));
     else if (!containers)
@@ -148,7 +169,7 @@ NSArray<WQHealthCheck *> *wq_health_run(void (^stage)(NSString *))
         // On a supported iOS the technique works; a failure there is local
         // (access cache, another app in the same App Group), not "iOS".
         : access == WQHealthFailed && patched
-            ? WQLocalizedFormat(@"None of %lu sampled app folders could be opened. Apple patched worse_query, the sandbox escape WQ Files is built on, in iOS 27.3 beta 2, so it can't work on this build (%@). It works up to iOS 27.3 beta 1 and on iOS 26.", (unsigned long)sample.count, build)
+            ? WQLocalizedFormat(@"None of %lu sampled app folders could be opened. Apple patched worse_query in iOS 27.3 beta 2, so this build (%@) uses hotd0g, which couldn't open them either. Restart the device and try again; if it stays like this, send the Log.", (unsigned long)sample.count, build)
         : access == WQHealthFailed && (os.majorVersion == 26 || os.majorVersion == 27)
             ? WQLocalizedFormat(@"None of %lu sampled app folders could be opened, even after repairing the access cache. Another app that shares WQ Files' App Group (for example in LiveContainer) can get in the way: close it, then tap Reset Access Cache and Try Again. If it stays like this, send the Log.", (unsigned long)sample.count)
         : access == WQHealthFailed ? WQLocalizedFormat(@"None of %lu sampled app folders could be opened: the sandbox escape doesn't work on iOS %@.", (unsigned long)sample.count, osText)
@@ -156,10 +177,10 @@ NSArray<WQHealthCheck *> *wq_health_run(void (^stage)(NSString *))
 
     // 4. App database: names and container labels (layout offsets).
     if (stage) stage(WQLocalized(@"Reading app names…"));
-    if (canQueryApps && access != WQHealthFailed && !wq_display_names_loaded()) wq_load_display_names();
-    BOOL namesLoaded = wq_display_names_loaded();
-    BOOL knownName = namesLoaded && wq_display_name(@"com.apple.mobilesafari").length > 0;
-    WQHealthState names = access == WQHealthFailed || !canQueryApps ? WQHealthSkipped
+    if (canAccess && access != WQHealthFailed && !wq_display_names_loaded()) wq_load_display_names();
+    BOOL knownName = wq_display_name(@"com.apple.mobilesafari").length > 0;
+    BOOL namesLoaded = wq_display_names_loaded() || knownName;
+    WQHealthState names = access == WQHealthFailed || !canAccess ? WQHealthSkipped
                         : wq_health_names_state(namesLoaded, knownName, labeled, sample.count);
     [checks addObject:wq_check(@"App names", names,
         names == WQHealthSkipped ? WQLocalized(@"Needs sandbox access.")
@@ -181,12 +202,14 @@ NSArray<WQHealthCheck *> *wq_health_run(void (^stage)(NSString *))
     gBundlesReachable = bundles;
 
     // 5. iOS version.
+    BOOL hotdogWorks = (os.majorVersion < 26 || patched) && containers.count > 1 && !wq_worse_query_available();
     BOOL tested = ((os.majorVersion == 26 || os.majorVersion == 27) && !patched)
         || (hasMHA && (os.majorVersion == 18 || os.majorVersion == 26 || os.majorVersion == 27))
-        || (hasHotd0g && os.majorVersion >= 15 && os.majorVersion <= 27);
+        || hotdogWorks;
     [checks addObject:wq_check(@"iOS version", tested ? WQHealthOK : WQHealthWarning,
-        tested ? osText
-        : patched ? WQLocalizedFormat(@"iOS %@ (%@): Apple patched worse_query in iOS 27.3 beta 2. Folders that still open here may stop opening.", osText, build)
+        tested && hotdogWorks ? WQLocalizedFormat(@"iOS %@ through hotd0g (experimental).", osText)
+        : tested ? osText
+        : patched ? WQLocalizedFormat(@"iOS %@ (%@): Apple patched worse_query in iOS 27.3 beta 2, so WQ Files uses hotd0g here.", osText, build)
         : WQLocalizedFormat(@"iOS %@ hasn't been tested with this version of WQ Files.", osText))];
 
     NSMutableArray *summary = [NSMutableArray new];
