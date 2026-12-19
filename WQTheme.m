@@ -316,7 +316,7 @@ UIColor *wq_theme_accent(void)
         WQTheme *theme = wq_active_theme();
         UIColor *accent = [theme appearanceDark:traits.userInterfaceStyle == UIUserInterfaceStyleDark].accent;
         return accent ?: (traits.userInterfaceStyle == UIUserInterfaceStyleDark ? m7c_color(M7CColorAccent)
-            : [UIColor colorWithRed:0.01 green:0.42 blue:0.39 alpha:1]);
+            : [UIColor colorWithRed:0.93 green:0.33 blue:0.0 alpha:1]);
     }];
 }
 
@@ -474,7 +474,7 @@ typedef NS_ENUM(NSInteger, WQThemeSection) { WQThemeSectionThemes, WQThemeSectio
             UIColorWell *well = [[UIColorWell alloc] initWithFrame:CGRectMake(0, 0, 32, 32)];
             well.supportsAlpha = NO;
             well.title = WQLocalized(@"Custom Color");
-            well.selectedColor = wq_prism_background_color() ?: [UIColor colorWithRed:0.30 green:0.42 blue:0.95 alpha:1];
+            well.selectedColor = wq_prism_background_color() ?: [UIColor colorWithRed:1.00 green:0.42 blue:0.07 alpha:1];
             [well addAction:[UIAction actionWithHandler:^(UIAction *action) {
                 wq_set_prism_background_color(((UIColorWell *)action.sender).selectedColor);
                 wq_set_active_theme_id(WQThemeCustomColor);

@@ -551,7 +551,7 @@ private struct TerminalSurfaceView: UIViewRepresentable {
         let baseFont = UIFont.monospacedSystemFont(ofSize: 12.5, weight: .regular)
         let boldFont = UIFont.monospacedSystemFont(ofSize: 12.5, weight: .semibold)
         let outputColor = UIColor(red: 0.82, green: 0.89, blue: 0.85, alpha: 1)
-        let mint = UIColor(red: 0.43, green: 0.93, blue: 0.74, alpha: 1)
+        let mint = UIColor(red: 1.0, green: 0.55, blue: 0.20, alpha: 1)   // iOSVN orange prompt
         let inputColor = UIColor(red: 0.95, green: 0.98, blue: 0.96, alpha: 1)
 
         let paragraph = NSMutableParagraphStyle()

@@ -1503,15 +1503,16 @@ WQPrismPalette *wq_prism_palette(BOOL dark)
         return p;
     }
     if (dark) {
-        p.baseTop = [UIColor colorWithRed:0.024 green:0.033 blue:0.062 alpha:1];
+        // iOSVN: charcoal with a warm orange glow at the top and a faint mint one low down.
+        p.baseTop = [UIColor colorWithRed:0.055 green:0.055 blue:0.063 alpha:1];
         p.baseBottom = m7c_color(M7CColorCanvas);
-        p.glows = @[[UIColor colorWithRed:0.30 green:0.42 blue:0.95 alpha:0.62], [UIColor colorWithRed:0.55 green:0.36 blue:0.95 alpha:0.48],
-                    [UIColor colorWithRed:0.12 green:0.76 blue:0.66 alpha:0.32], [UIColor colorWithRed:0.95 green:0.34 blue:0.60 alpha:0.22]];
+        p.glows = @[[UIColor colorWithRed:1.00 green:0.42 blue:0.07 alpha:0.40], [UIColor colorWithRed:1.00 green:0.62 blue:0.04 alpha:0.22],
+                    [UIColor colorWithRed:0.18 green:0.83 blue:0.75 alpha:0.12], [UIColor colorWithRed:1.00 green:0.27 blue:0.16 alpha:0.14]];
     } else {
-        p.baseTop = [UIColor colorWithRed:0.92 green:0.95 blue:1.0 alpha:1];
-        p.baseBottom = [UIColor colorWithRed:0.86 green:0.91 blue:1.0 alpha:1];
-        p.glows = @[[UIColor colorWithRed:0.56 green:0.69 blue:1.0 alpha:0.48], [UIColor colorWithRed:0.78 green:0.65 blue:1.0 alpha:0.38],
-                    [UIColor colorWithRed:0.52 green:0.92 blue:0.84 alpha:0.30], [UIColor colorWithRed:1.0 green:0.72 blue:0.84 alpha:0.24]];
+        p.baseTop = [UIColor colorWithRed:0.97 green:0.975 blue:0.98 alpha:1];
+        p.baseBottom = [UIColor colorWithRed:0.94 green:0.955 blue:0.965 alpha:1];
+        p.glows = @[[UIColor colorWithRed:1.00 green:0.78 blue:0.70 alpha:0.42], [UIColor colorWithRed:1.00 green:0.86 blue:0.66 alpha:0.30],
+                    [UIColor colorWithRed:0.70 green:0.93 blue:0.88 alpha:0.32], [UIColor colorWithRed:1.00 green:0.80 blue:0.76 alpha:0.20]];
     }
     return p;
 }

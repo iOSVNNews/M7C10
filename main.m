@@ -7219,7 +7219,8 @@ static NSArray<UIColor *> *WQPrismTone(NSString *tone)
     if ([tone isEqualToString:@"orange"]) return @[[UIColor colorWithRed:1.00 green:0.73 blue:0.49 alpha:1], [UIColor colorWithRed:0.89 green:0.42 blue:0.12 alpha:1]];
     if ([tone isEqualToString:@"indigo"]) return @[[UIColor colorWithRed:0.55 green:0.55 blue:1.00 alpha:1], [UIColor colorWithRed:0.26 green:0.25 blue:0.79 alpha:1]];
     if ([tone isEqualToString:@"gray"])   return @[[UIColor colorWithRed:0.67 green:0.71 blue:0.80 alpha:1], [UIColor colorWithRed:0.35 green:0.40 blue:0.49 alpha:1]];
-    return @[[UIColor colorWithRed:0.50 green:0.65 blue:1.00 alpha:1], [UIColor colorWithRed:0.24 green:0.38 blue:0.90 alpha:1]];
+    // "blue" and anything unnamed: the iOSVN orange gradient.
+    return @[[UIColor colorWithRed:1.00 green:0.64 blue:0.10 alpha:1], [UIColor colorWithRed:1.00 green:0.30 blue:0.00 alpha:1]];
 }
 
 @interface WQPrismGlassView : UIView
@@ -7402,7 +7403,7 @@ static CGPathRef WQCreateFlowWavesPath(CGFloat w, CGFloat h)
 static UIColor *WQFlowCardBackground(void)
 {
     return [UIColor colorWithDynamicProvider:^UIColor *(UITraitCollection *t) {
-        return t.userInterfaceStyle == UIUserInterfaceStyleDark ? [UIColor colorWithRed:0.085 green:0.12 blue:0.18 alpha:1]
+        return t.userInterfaceStyle == UIUserInterfaceStyleDark ? [UIColor colorWithRed:0.106 green:0.106 blue:0.122 alpha:1]
                                                                 : [UIColor colorWithWhite:0.99 alpha:1];
     }];
 }

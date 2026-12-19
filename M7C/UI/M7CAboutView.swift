@@ -39,13 +39,11 @@ struct M7CAboutView: View {
     @Environment(\.colorScheme) private var scheme
 
     private var ink: Color {
-        scheme == .dark ? Color(red: 0.54, green: 0.85, blue: 0.76)
-                        : Color(red: 0.06, green: 0.34, blue: 0.31)
+        scheme == .dark ? AppTheme.accent : AppTheme.accentDeep
     }
 
     private var paper: Color {
-        scheme == .dark ? Color(red: 0.06, green: 0.09, blue: 0.10)
-                        : Color(red: 0.96, green: 0.95, blue: 0.92)
+        scheme == .dark ? AppTheme.pageBackground : Color(red: 0.97, green: 0.975, blue: 0.98)
     }
 
     private func note(_ titleKey: String, _ bodyKey: String) -> some View {
@@ -156,19 +154,22 @@ private extension View {
     }
 }
 
-// A small edition stamp: seven terrace contours, ten registration marks.
-// All artwork and colors are confined to the non-interactive About header.
+// The About header: app name and build on charcoal, with the iOSVN bolt.
 private struct M7CEditionCard: View {
     let version: String
 
     private var title: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Text(verbatim: "M7C10")
-                .font(.system(.title, design: .serif).weight(.bold))
-                .foregroundStyle(.white)
-            Text(verbatim: version)
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 0) {
+                Text(verbatim: "M7C")
+                    .foregroundStyle(.white)
+                Text(verbatim: "10")
+                    .foregroundStyle(AppTheme.brandGradient)
+            }
+            .font(.custom("OpenSans-ExtraBold", size: 30, relativeTo: .title))
+            Text(verbatim: "iOSVN · " + version)
                 .font(.system(.footnote, design: .monospaced))
-                .foregroundStyle(Color(red: 0.81, green: 0.91, blue: 0.87))
+                .foregroundStyle(Color.white.opacity(0.62))
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -177,26 +178,19 @@ private struct M7CEditionCard: View {
         Canvas { context, size in
             let w = size.width
             let h = size.height
-            var terraces = Path()
-            for index in 0..<7 {
-                let offset = CGFloat(index) * h * 0.085
-                terraces.move(to: CGPoint(x: 1, y: offset + h * 0.27))
-                terraces.addCurve(
-                    to: CGPoint(x: w - 1, y: offset + h * 0.04),
-                    control1: CGPoint(x: w * 0.52, y: offset + h * 0.27),
-                    control2: CGPoint(x: w * 0.38, y: offset + h * 0.04)
-                )
-            }
-            context.stroke(terraces, with: .color(Color(red: 0.54, green: 0.85, blue: 0.76)), lineWidth: 1.5)
-            var ticks = Path()
-            for index in 0..<10 {
-                let x = 1 + CGFloat(index) * (w - 2) / 9
-                ticks.move(to: CGPoint(x: x, y: h * 0.9))
-                ticks.addLine(to: CGPoint(x: x, y: h - 1))
-            }
-            context.stroke(ticks, with: .color(Color(red: 1.0, green: 0.73, blue: 0.48)), lineWidth: 2)
+            var bolt = Path()
+            bolt.move(to: CGPoint(x: w * 0.62, y: 0))
+            bolt.addLine(to: CGPoint(x: w * 0.14, y: h * 0.58))
+            bolt.addLine(to: CGPoint(x: w * 0.47, y: h * 0.58))
+            bolt.addLine(to: CGPoint(x: w * 0.36, y: h))
+            bolt.addLine(to: CGPoint(x: w * 0.86, y: h * 0.40))
+            bolt.addLine(to: CGPoint(x: w * 0.53, y: h * 0.40))
+            bolt.closeSubpath()
+            context.fill(bolt, with: .linearGradient(
+                Gradient(colors: [AppTheme.copper, AppTheme.accentDeep]),
+                startPoint: .zero, endPoint: CGPoint(x: w, y: h)))
         }
-        .frame(width: 72, height: 56)
+        .frame(width: 44, height: 56)
         .accessibilityHidden(true)
     }
 
@@ -220,7 +214,16 @@ private struct M7CEditionCard: View {
         }
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(red: 0.055, green: 0.18, blue: 0.19))
+        .background(
+            ZStack {
+                Color(red: 0.086, green: 0.086, blue: 0.098)
+                RadialGradient(colors: [AppTheme.accent.opacity(0.35), .clear],
+                               center: .topTrailing, startRadius: 0, endRadius: 220)
+            }
+        )
+        .overlay(alignment: .bottom) {
+            AppTheme.brandGradient.frame(height: 3)
+        }
         .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)

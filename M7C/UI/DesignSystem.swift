@@ -1,6 +1,6 @@
 import SwiftUI
 
-// M7C10: Editorial palette and Open Sans body text (see M7C/Host/M7CStyle.m for UIKit).
+// M7C10: iOSVN palette (charcoal + orange) and Open Sans (see M7C/Host/M7CStyle.m for UIKit).
 enum AppTheme {
     static func rgb(_ value: UInt32) -> Color {
         Color(
@@ -10,14 +10,16 @@ enum AppTheme {
         )
     }
 
-    static let accent = rgb(0x52DEC6)
-    static let pageBackground = rgb(0x0F171A)
-    static let surface = rgb(0x1A292A)
-    static let raised = rgb(0x1D2C40)
-    static let border = rgb(0x405755)
-    static let textMuted = rgb(0xB5C8C2)
-    static let copper = rgb(0xFFBA7A)
-    static let consoleBackground = rgb(0x131D2E)
+    static let accent = rgb(0xFF6A13)
+    static let pageBackground = rgb(0x111113)
+    static let surface = rgb(0x1B1B1F)
+    static let raised = rgb(0x26262C)
+    static let border = rgb(0x34343C)
+    static let textMuted = rgb(0xA8A8B3)
+    static let copper = rgb(0xFFA31A)   // iOSVN amber, top of the orange gradient
+    static let accentDeep = rgb(0xFF4D00)
+    static let brandGradient = LinearGradient(colors: [copper, accentDeep], startPoint: .topLeading, endPoint: .bottomTrailing)
+    static let consoleBackground = rgb(0x0B0B0D)
     static let pageInset: CGFloat = 16
     static let rowIconSize: CGFloat = 17
     static let rowIconFrame: CGFloat = 28
@@ -38,13 +40,13 @@ struct AppCardBorder: View {
             cornerRadius: AppTheme.contentCardCornerRadius,
             style: .continuous
         )
-        // A short copper highlight at the paper edge, not a control state.
+        // A short iOSVN-orange highlight on the card edge, not a control state.
         .strokeBorder(
             LinearGradient(
                 stops: [
                     .init(color: AppTheme.border, location: 0),
                     .init(color: AppTheme.border, location: 0.78),
-                    .init(color: AppTheme.copper.opacity(0.62), location: 0.9),
+                    .init(color: AppTheme.accent.opacity(0.55), location: 0.9),
                     .init(color: AppTheme.border, location: 1)
                 ],
                 startPoint: .bottomLeading,
@@ -64,8 +66,8 @@ struct AppRowIcon: View {
 
     var body: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: 7, style: .continuous)
-                .fill(tint.opacity(0.12))
+            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                .fill(tint.opacity(0.16))
             Image(systemName: systemName)
                 .font(.system(size: symbolSize, weight: .medium))
                 .foregroundStyle(tint)
@@ -146,8 +148,8 @@ extension Font {
         let size: CGFloat
         var weight: Font.Weight = .regular
         switch style {
-        case .largeTitle: size = 34; weight = .bold
-        case .title: size = 28; weight = .bold
+        case .largeTitle: size = 34; weight = .heavy
+        case .title: size = 28; weight = .heavy
         case .title2: size = 22; weight = .bold
         case .title3: size = 20; weight = .semibold
         case .headline: size = 17; weight = .semibold
@@ -162,7 +164,7 @@ extension Font {
     }
 }
 
-// M7C10: ink canvas with raised list sections.
+// M7C10: charcoal canvas with raised list sections.
 extension View {
     func m7cList() -> some View {
         scrollContentBackground(.hidden)
