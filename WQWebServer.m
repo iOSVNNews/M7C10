@@ -118,6 +118,31 @@ void wq_edit_sharing_password(UIViewController *host, void (^done)(void))
 static const NSUInteger kWQWebMaxHeader = 16384;
 static const NSUInteger kWQWebMaxConnections = 12;
 static const CFTimeInterval kWQWebHeaderSeconds = 20;
+// One address gets at most this many of the connections, so a single device
+// on the network cannot take them all (a browser uses up to six).
+static const NSUInteger kWQWebMaxPerAddress = 8;
+// How long a request waits for the one ZIP that may be built at a time.
+static const CFTimeInterval kWQWebZipWaitSeconds = 120;
+
+// Whether the other end has closed the connection. Looks without taking
+// anything: a request has been read in full when this is asked.
+static BOOL WQWebClientGone(int fd)
+{
+    char byte;
+    ssize_t n = recv(fd, &byte, 1, MSG_PEEK | MSG_DONTWAIT);
+    return n == 0 || (n < 0 && errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR);
+}
+
+// The address a connection comes from, as text; "?" when it can't be read.
+static NSString *WQWebPeerAddress(const struct sockaddr_storage *peer)
+{
+    char text[INET6_ADDRSTRLEN] = "";
+    if (peer->ss_family == AF_INET)
+        inet_ntop(AF_INET, &((const struct sockaddr_in *)peer)->sin_addr, text, sizeof text);
+    else if (peer->ss_family == AF_INET6)
+        inet_ntop(AF_INET6, &((const struct sockaddr_in6 *)peer)->sin6_addr, text, sizeof text);
+    return text[0] ? @(text) : @"?";
+}
 static const size_t kWQWebChunk = 256 * 1024;
 
 static NSString *WQWebEncode(NSString *component)
@@ -225,9 +250,12 @@ static BOOL WQWebReserveSpace(unsigned long long length, unsigned long long rese
     dispatch_source_t _source;
     dispatch_semaphore_t _slots;
     NSData *_expectedAuth;
+    NSUInteger _authFailures;             // wrong passwords in a row; with _authBlockedUntil under @synchronized(self)
+    CFAbsoluteTime _authBlockedUntil;
     atomic_bool _stopped;
     NSLock *_publishLock;
     NSMutableSet<NSNumber *> *_clients;      // accepted sockets still being served; guarded by _publishLock
+    NSCountedSet<NSString *> *_addresses;    // connections per remote address; guarded by _publishLock
     NSArray<NSString *> *_sharedRoots;       // real paths everything served must lie in
 }
 
@@ -375,8 +403,11 @@ static NSString *WQWebRealPath(NSString *path)
 - (void)acceptConnections
 {
     for (;;) {
-        int client = accept(_listenFD, NULL, NULL);
+        struct sockaddr_storage peer = {0};
+        socklen_t peerLength = sizeof peer;
+        int client = accept(_listenFD, (struct sockaddr *)&peer, &peerLength);
         if (client < 0) return;
+        NSString *address = WQWebPeerAddress(&peer);
         int one = 1, flags = fcntl(client, F_GETFL);
         if (flags >= 0) fcntl(client, F_SETFL, flags & ~O_NONBLOCK);
         setsockopt(client, SOL_SOCKET, SO_NOSIGPIPE, &one, sizeof one);
@@ -391,14 +422,28 @@ static NSString *WQWebRealPath(NSString *path)
         }
         [_publishLock lock];
         BOOL stopped = _stopped;
-        if (!stopped) [_clients addObject:@(client)];
+        if (!_addresses) _addresses = [NSCountedSet new];
+        BOOL crowded = !stopped && [_addresses countForObject:address] >= kWQWebMaxPerAddress;
+        if (!stopped && !crowded) {
+            [_clients addObject:@(client)];
+            [_addresses addObject:address];
+        }
         [_publishLock unlock];
-        if (stopped) { close(client); dispatch_semaphore_signal(_slots); continue; }
+        if (stopped || crowded) {
+            if (crowded) {
+                static const char busy[] = "HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+                WQWebSend(client, busy, sizeof busy - 1);
+            }
+            close(client);
+            dispatch_semaphore_signal(_slots);
+            continue;
+        }
         dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
             @autoreleasepool { [self handleConnection:client]; }
             // Out of the set before close: Stop never shuts down a reused number.
             [self->_publishLock lock];
             [self->_clients removeObject:@(client)];
+            [self->_addresses removeObject:address];
             [self->_publishLock unlock];
             close(client);
             dispatch_semaphore_signal(self->_slots);
@@ -442,8 +487,33 @@ static NSString *WQWebRealPath(NSString *path)
             [[lines[i] substringFromIndex:colon.location + 1] stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
     }
     BOOL isHead = [method isEqualToString:@"HEAD"];
-    if (![self authorized:headers[@"authorization"]]) {
-        if (headers[@"authorization"]) usleep(800000);   // slows down guessing
+    NSTimeInterval blockedFor = 0;
+    BOOL attempt = headers[@"authorization"] != nil;
+    @synchronized (self) { blockedFor = _authBlockedUntil - CFAbsoluteTimeGetCurrent(); }
+    if (attempt && blockedFor > 0) {
+        // Not even looked at: a guess made now must not learn whether it was right.
+        [self respond:fd status:429 type:@"text/plain; charset=utf-8"
+                 body:[WQLocalized(@"WQ Files: password required.") dataUsingEncoding:NSUTF8StringEncoding]
+                 head:isHead extra:@{@"Retry-After": [NSString stringWithFormat:@"%.0f", ceil(blockedFor)]}];
+        return;
+    }
+    BOOL authorized = [self authorized:headers[@"authorization"]];
+    if (attempt) {
+        @synchronized (self) {
+            if (authorized) {
+                _authFailures = 0;
+            } else {
+                NSTimeInterval lockout = WQWebAuthLockout(++_authFailures);
+                if (lockout > 0) {
+                    _authBlockedUntil = CFAbsoluteTimeGetCurrent() + lockout;
+                    wq_log(@"wifi sharing: %lu wrong passwords in a row; refusing sign-ins for %.0f s",
+                           (unsigned long)_authFailures, lockout);
+                }
+            }
+        }
+    }
+    if (!authorized) {
+        if (attempt) usleep(800000);   // slows down guessing
         [self respond:fd status:401 type:@"text/plain; charset=utf-8"
                  body:[WQLocalized(@"WQ Files: password required.") dataUsingEncoding:NSUTF8StringEncoding]
                  head:isHead extra:@{@"WWW-Authenticate": @"Basic realm=\"M7C10\", charset=\"UTF-8\""}];
@@ -666,11 +736,13 @@ static NSString *WQWebRealPath(NSString *path)
     if (![header.lowercaseString hasPrefix:@"basic "]) return NO;
     NSData *given = [[NSData alloc] initWithBase64EncodedString:[header substringFromIndex:6]
                                                         options:NSDataBase64DecodingIgnoreUnknownCharacters];
-    if (given.length != _expectedAuth.length) return NO;
+    // Constant time, also for a wrong length: returning early told a guesser
+    // how long the password is.
     const uint8_t *a = given.bytes, *b = _expectedAuth.bytes;
-    uint8_t diff = 0;
-    for (NSUInteger i = 0; i < given.length; i++) diff |= a[i] ^ b[i];   // constant time
-    return diff == 0;
+    NSUInteger expected = _expectedAuth.length;
+    uint8_t diff = given.length == expected ? 0 : 1;
+    for (NSUInteger i = 0; i < expected; i++) diff |= (i < given.length ? a[i] : 0) ^ b[i];
+    return diff == 0 && expected > 0;
 }
 
 // Full path for components below the shared folder, or nil when something on
@@ -752,7 +824,7 @@ static NSString *WQWebRealPath(NSString *path)
 - (void)respond:(int)fd status:(int)status type:(NSString *)type body:(NSData *)body head:(BOOL)head
           extra:(nullable NSDictionary<NSString *, NSString *> *)extra
 {
-    NSDictionary *reasons = @{@200: @"OK", @201: @"Created", @206: @"Partial Content", @411: @"Length Required", @507: @"Insufficient Storage", @302: @"Found", @400: @"Bad Request", @401: @"Unauthorized",
+    NSDictionary *reasons = @{@200: @"OK", @201: @"Created", @206: @"Partial Content", @411: @"Length Required", @507: @"Insufficient Storage", @302: @"Found", @400: @"Bad Request", @401: @"Unauthorized", @429: @"Too Many Requests", @503: @"Service Unavailable",
                               @403: @"Forbidden", @404: @"Not Found", @405: @"Method Not Allowed", @416: @"Range Not Satisfiable",
                               @431: @"Request Header Fields Too Large", @500: @"Internal Server Error"};
     NSMutableString *h = [NSMutableString stringWithFormat:@"HTTP/1.1 %d %@\r\nContent-Type: %@\r\nContent-Length: %lu\r\n"
@@ -893,10 +965,39 @@ static NSString *WQWebDisposition(NSString *kind, NSString *name)
     static dispatch_semaphore_t oneZip;
     static dispatch_once_t once;
     dispatch_once(&once, ^{ oneZip = dispatch_semaphore_create(1); });
+    // Waiting for its turn, a request gives up when its browser has gone or
+    // after two minutes: it holds one of the few connections all the while.
+    CFAbsoluteTime waitingSince = CFAbsoluteTimeGetCurrent();
     while (dispatch_semaphore_wait(oneZip, dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC / 2)) != 0) {
-        if (_stopped) { [NSFileManager.defaultManager removeItemAtPath:dir error:nil]; return; }
+        BOOL waitedOut = CFAbsoluteTimeGetCurrent() - waitingSince > kWQWebZipWaitSeconds;
+        if (_stopped || WQWebClientGone(fd) || waitedOut) {
+            [NSFileManager.defaultManager removeItemAtPath:dir error:nil];
+            if (waitedOut && !_stopped)
+                [self respondError:fd status:503 message:WQLocalizedFormat(@"The ZIP could not be created: %@", @"busy") head:head];
+            return;
+        }
     }
-    BOOL ok = wq_zip_write(paths, zip, io, ^BOOL { WQWebServer *me = weakSelf; return !me || me->_stopped; }, nil, NULL, &error);
+    // The archive is built in full before the first byte is sent, so a
+    // browser that left (a closed tab, a reload) went unnoticed until the
+    // end. Looked at four times a second, not for every block written.
+    __block CFAbsoluteTime lastLook = 0;
+    __block BOOL gone = NO;
+    NSUInteger special = 0;
+    BOOL ok = wq_zip_write(paths, zip, io, ^BOOL {
+        WQWebServer *me = weakSelf;
+        if (!me || me->_stopped || gone) return YES;
+        CFAbsoluteTime now = CFAbsoluteTimeGetCurrent();
+        if (now - lastLook < 0.25) return NO;
+        lastLook = now;
+        gone = WQWebClientGone(fd);
+        return gone;
+    }, nil, &special, &error);
+    if (!ok && gone) {
+        wq_log(@"wifi sharing: the browser left while a ZIP was being built; stopped");
+        [NSFileManager.defaultManager removeItemAtPath:dir error:nil];
+        dispatch_semaphore_signal(oneZip);
+        return;
+    }
     // The next archive starts only once this one is sent and removed: two
     // finished archives never sit in temporary storage at once.
     if (!ok) {
@@ -905,15 +1006,17 @@ static NSString *WQWebDisposition(NSString *kind, NSString *name)
         [self respondError:fd status:500 message:WQLocalizedFormat(@"The ZIP could not be created: %@", error ?: @"?") head:head];
         return;
     }
-    // Unreadable items were left out: the download says so in its name
-    // rather than passing for a complete copy.
-    NSUInteger omitted = io.unreadable;
+    // Items were left out (unreadable, or links and special files a ZIP
+    // can't hold): the download says so in its name rather than passing for
+    // a complete copy, as Share's ZIP says so before it goes anywhere.
+    NSUInteger omitted = io.unreadable + special;
     if (omitted) {
-        NSString *marked = [dir stringByAppendingPathComponent:[WQLocalizedFormat(@"%@ (%lu unreadable items left out)",
+        NSString *marked = [dir stringByAppendingPathComponent:[WQLocalizedFormat(@"%@ (%lu items left out)",
                             zip.lastPathComponent.stringByDeletingPathExtension, (unsigned long)omitted)
                             stringByAppendingPathExtension:@"zip"]];
         if (rename(zip.fileSystemRepresentation, marked.fileSystemRepresentation) == 0) zip = marked;
-        wq_log(@"wifi sharing: ZIP of %@ leaves out %lu unreadable items", name, (unsigned long)omitted);
+        wq_log(@"wifi sharing: ZIP of %@ leaves out %lu unreadable items and %lu links or special files", name,
+               (unsigned long)io.unreadable, (unsigned long)special);
     }
     int file = open(zip.fileSystemRepresentation, O_RDONLY);
     struct stat st;
@@ -1138,7 +1241,7 @@ static NSString *WQWebTone(WQWebItem *item)
         @"<!doctype html><html lang=\"%@\" dir=\"%@\"><head><meta charset=\"utf-8\">"
         "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta name=\"robots\" content=\"noindex\">"
         "<title>%@ · M7C10</title><style>%@</style></head><body%@><div class=\"wrap\">"
-        "<div class=\"top\"><div class=\"brand\">WQ FILES · %@</div></div>%@</div>%@</body></html>",
+        "<div class=\"top\"><div class=\"brand\">M7C10 · %@</div></div>%@</div>%@</body></html>",
         WQWebHTMLEscape(language), direction, WQWebHTMLEscape(title), [self styleSheet], attributes,
         WQWebHTMLEscape(WQLocalized(self.allowUploads ? @"Uploads on" : @"Read-only").uppercaseString), body, script];
 }

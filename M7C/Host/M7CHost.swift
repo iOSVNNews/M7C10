@@ -139,6 +139,20 @@ public final class M7CHost: NSObject {
     }
 
     @MainActor
+    @objc public static func toolboxController() -> UIViewController {
+        host { close in
+            SamaeToolboxView(onClose: close, onOpenLogs: { m7c_open_log() })
+        }
+    }
+
+    @MainActor
+    @objc public static func carplayController() -> UIViewController {
+        host { close in
+            CarCanvasRootView(embedded: false, onClose: close, onOpenLogs: { m7c_open_log() })
+        }
+    }
+
+    @MainActor
     @objc public static func registerPairingBackgroundTask() {
         M7CPairingController.shared.registerBackgroundTask()
     }

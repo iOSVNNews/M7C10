@@ -13,6 +13,14 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
+// The space a file takes on disk, which is what deleting it frees and what
+// iOS Settings counts. A sparse file (a disk image, #110) can be far smaller
+// on disk than its length (st_size); a tiny file still takes a whole block.
+static inline unsigned long long wq_allocated_size(const struct stat *st)
+{
+    return st->st_blocks > 0 ? (unsigned long long)st->st_blocks * 512ULL : 0;
+}
+
 // Log shared with the UI.
 void wq_log(NSString *format, ...) NS_FORMAT_FUNCTION(1, 2);
 
@@ -50,6 +58,9 @@ BOOL wq_reset_access_cache(NSString *_Nullable *_Nullable errorText);
 // Directory listing; asks for access when the plain call is refused. On
 // failure errno holds the reason (EACCES/EPERM for a refusal).
 NSArray<NSString *> *_Nullable wq_list(NSString *dir, NSString *_Nullable *_Nullable errorText);
+// Names one at a time; `each` returns NO to stop. NO if the folder could not
+// be listed (or reading it failed partway).
+BOOL wq_list_each(NSString *dir, BOOL (^each)(NSString *name));
 
 // Reads a whole file (up to maxBytes; 0 = no limit).
 NSData *_Nullable wq_read(NSString *path, NSUInteger maxBytes, NSString *_Nullable *_Nullable errorText);
@@ -107,6 +118,12 @@ BOOL wq_copy_to_local(NSString *path, NSString *dest, NSString *_Nullable *_Null
 // When Unix permissions (not the sandbox) keep this app out of `path`: an
 // explanation for the user; nil if the owner and mode allow it.
 NSString *_Nullable wq_permission_hint(NSString *path, BOOL forWriting);
+// Whether a save could open the file for writing, tried the way a save does
+// (in place, through its folder, asking for access when refused) without
+// changing anything. nil when it can; otherwise why not (for the Log, not
+// localized; the owner-only case returns wq_permission_hint). Blocks: call it off
+// the main thread.
+NSString *_Nullable wq_write_refusal(NSString *path);
 
 // Whether the owner, group and mode of `st` let this app (uid, gid and its
 // supplementary groups) read the item; for folders, read and search. The
@@ -161,6 +178,39 @@ NSString *_Nullable wq_sqlite_family_refusal(NSString *path);
 NSString *_Nullable wq_sqlite_family_pending_refusal(NSString *path);
 // Why a file is skipped after `failedName` of its set could not be changed.
 NSString *wq_sqlite_family_skipped_text(NSString *failedName);
+// Why a file of a SQLite set is not copied: its set has rows in a -wal or a
+// hot -journal that aren't in the database yet (a copy would miss them or
+// carry them without it). nil when copying it is fine. Grants as needed.
+NSString *_Nullable wq_sqlite_copy_refusal(NSString *path);
+
+// A name in dir that nothing uses yet: "Name", "Name 2", … (keeps the
+// extension), not in `claimed` (lowercased), which it is added to.
+NSString *_Nullable wq_free_name_in(NSString *dir, NSString *name, NSMutableSet<NSString *> *claimed);
+// The same, for a file that may be a SQLite database: its -wal, -shm and
+// -journal names must be free too, and are claimed with it.
+NSString *_Nullable wq_free_family_name_in(NSString *dir, NSString *name, NSMutableSet<NSString *> *claimed);
+// Copies files and folders into destDir, each under a free name ("Name 2").
+// A SQLite database goes first and its selected -wal/-shm follow under its
+// new name; a database with pending rows is refused, and so is a -wal/-shm
+// selected without its database (it could attach to another one there).
+// `identities` (same order, may be nil) must still match each source.
+// Returns how many failed; firstError is the first problem ("name: why"
+// for several sources, just "why" for one).
+// Replaces `path` with `data` so that it survives a power loss: a temporary
+// file is written and fully synced (F_FULLFSYNC), renamed over `path`, and
+// the folder synced. NO when any step fails; then `path` may hold either
+// version and the caller must treat the write as not done. Because the
+// full sync flushes the drive, everything fsynced before is on disk too.
+BOOL wq_write_data_durably(NSData *data, NSString *path, NSString *_Nullable *_Nullable errorText);
+// Fully syncs a folder's entries (after a rename into it). On failure
+// *outError (may be NULL) is the open's or the sync's own errno.
+BOOL wq_sync_folder(NSString *path, int *_Nullable outError);
+// Removes a file this operation itself just created, without a backup, if
+// `path` is still that file (identity from right after it was created).
+// For taking back part of a SQLite set whose other files failed.
+BOOL wq_withdraw_created(NSString *path, NSDictionary<NSString *, NSNumber *> *_Nullable identity);
+NSUInteger wq_copy_batch(NSArray<NSString *> *sources, NSArray *_Nullable identities, NSString *destDir,
+                         NSMutableSet<NSString *> *_Nullable claimed, NSString *_Nullable *_Nullable firstError);
 
 // Deletes a file (backed up first) or an empty folder.
 BOOL wq_delete(NSString *path, NSString *_Nullable *_Nullable errorText);
@@ -218,10 +268,16 @@ BOOL wq_chmod_expecting(NSString *path, mode_t mode, NSDictionary<NSString *, NS
 BOOL wq_move(NSString *path, NSString *destDir, NSString *_Nullable *_Nullable errorText);
 BOOL wq_move_expecting(NSString *path, NSString *destDir, NSDictionary<NSString *, NSNumber *> *_Nullable identity,
                        NSString *_Nullable *_Nullable errorText);
-// As wq_move_expecting, for one file of a SQLite set whose main file and
-// -wal/-journal are all being moved: committed -wal rows don't hold it back.
-BOOL wq_move_set_member_expecting(NSString *path, NSString *destDir, NSDictionary<NSString *, NSNumber *> *_Nullable identity,
-                                  NSString *_Nullable *_Nullable errorText);
+// Moves several items into destDir, each by the rules of wq_move_expecting,
+// and returns how many did not move (*firstError names the first).
+// The files of one SQLite database (its -wal, -shm and -journal) are not
+// given a way around those rules for being selected together: a database
+// with rows still in its -wal is refused, and once one file of a database
+// did not move, the rest of it stays where it is. Moving them one by one
+// regardless left a database at the destination without the rows in the
+// -wal that stayed behind after a name collision.
+NSUInteger wq_move_batch(NSArray<NSString *> *paths, NSArray *_Nullable identities, NSString *destDir,
+                         NSString *_Nullable *_Nullable firstError);
 // Read-only descriptor for a regular file (asks for access when refused), or -1.
 int wq_open_for_reading(NSString *path);
 
@@ -252,6 +308,11 @@ void wq_enumerate_invalidate(void);
 // NO on iOS 26: there worse_query can't reach System Data, the system groups
 // or the App Groups parent folder (only the individual containers).
 BOOL wq_system_areas_reachable(void);
+// Whether to offer System Data and System Groups: worse_query reaches them
+// (wq_system_areas_reachable) and can run, which needs an App Group. Without
+// one only hotd0g is used, which never reaches /private/var/containers (#103).
+// Reads the entitlement only, so it is cheap on the main thread.
+BOOL wq_system_areas_offered(void);
 NSArray<NSString *> *_Nullable wq_enumerate(NSString *dir, int64_t maxInode,
                                             WQScanCancellation *_Nullable cancellation,
                                             void (^_Nullable progress)(int64_t done, int64_t total, NSUInteger found));

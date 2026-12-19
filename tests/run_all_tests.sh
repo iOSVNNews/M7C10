@@ -84,10 +84,11 @@ compile_run WQCoreTests WQCore.m tests/WQCoreTests.m
 compile_run M7CBrowserSearchTests tests/M7CBrowserSearchTests.m
 compile_run WQAccessSafetyTests tests/WQAccessSafetyTests.m
 compile_run WQHotdogTests tests/WQHotdogTests.m
-compile_run WQAccessMutationTests WQLocalization.m tests/WQAccessMutationTests.m WQCore.m WQHotdog.m
+compile_run WQAccessMutationTests WQLocalization.m tests/WQAccessMutationTests.m WQCore.m WQHotdog.m -lsqlite3
 compile_run WQAccessTreeTests WQLocalization.m tests/WQAccessTreeTests.m WQCore.m WQHotdog.m
 compile_run WQAccessMeasureTests WQLocalization.m tests/WQAccessMeasureTests.m WQCore.m WQHotdog.m
 compile_run WQAccessCopyTests WQLocalization.m tests/WQAccessCopyTests.m WQCore.m WQHotdog.m
+compile_run WQGrantCacheTests WQLocalization.m tests/WQGrantCacheTests.m WQCore.m WQHotdog.m
 compile_run WQAccessScanTests WQLocalization.m tests/WQAccessScanTests.m WQCore.m WQHotdog.m
 compile_run WQScanRecoveryTests -DWQ_ACCESS_TESTING WQScanTask.m WQLocalization.m tests/WQScanRecoveryTests.m WQCore.m WQHotdog.m
 compile_run WQScanInodeCheckpointTests WQLocalization.m tests/WQScanInodeCheckpointTests.m WQCore.m WQHotdog.m
@@ -101,7 +102,7 @@ compile_run WQHexViewerHelpersTests tests/WQHexViewerHelpersTests.m
 compile_run WQArchiveTests WQArchive.m WQLocalization.m tests/WQArchiveTests.m -lz
 compile_run WQSyntaxTests WQSyntax.m tests/WQSyntaxTests.m
 compile_run WQWebSupportTests tests/WQWebSupportTests.m
-compile_run WQMediaStreamTests WQMediaStream.m tests/WQMediaStreamTests.m -framework AVFoundation -framework UniformTypeIdentifiers
+compile_run WQMediaStreamTests WQMediaStream.m WQLocalization.m tests/WQMediaStreamTests.m -framework AVFoundation -framework UniformTypeIdentifiers
 compile_run WQSQLiteSaveTests WQLocalization.m WQCore.m WQHotdog.m tests/WQSQLiteSaveTests.m -lsqlite3
 compile_run WQSQLiteSupportTests WQLocalization.m tests/WQSQLiteSupportTests.m -lsqlite3
 compile_run WQTrashTests WQLocalization.m WQCore.m WQHotdog.m tests/WQTrashTests.m -lsqlite3
@@ -168,13 +169,13 @@ if [[ "${WQ_SKIP_IOS_CHECK:-0}" != 1 ]]; then
     printf '\n== Strict iOS arm64 syntax/link checks ==\n'
     IOS_SDK=$(xcrun --sdk iphoneos --show-sdk-path)
     MIN_OS=$(/usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' Info.plist)
-    SOURCES=(WQCore.m WQAccess.m WQMCMBridge.m WQHotdog.m WQScanTask.m WQLocalization.m WQLaunchServices.m WQUI.m WQSharing.m WQApps.m WQCache.m WQPlistEditor.m WQHexViewer.m WQSQLiteViewer.m WQSQLiteSave.m WQHealth.m WQTrash.m WQArchive.m WQSyntax.m WQMediaStream.m WQWebServer.m WQTheme.m WQInspector.m WQShortcuts.m WQCrash.m M7C/Host/M7CAccess.m M7C/Host/M7CAirliftBridge.m M7C/Host/M7CStyle.m main.m)
+    SOURCES=(WQCore.m WQAccess.m WQMCMBridge.m WQHotdog.m WQScanTask.m WQLocalization.m WQLaunchServices.m WQUI.m WQSharing.m WQApps.m WQCache.m WQPlistEditor.m WQHexViewer.m WQSQLiteViewer.m WQSQLiteSave.m WQHealth.m WQTrash.m WQArchive.m WQSyntax.m WQMediaStream.m WQWebServer.m WQTheme.m WQInspector.m WQShortcuts.m WQCrash.m M7C/Host/M7CAccess.m M7C/Host/M7CAirliftBridge.m M7C/Host/M7CStyle.m M7C/Host/StatusBar.m M7C/Host/CCBitmapWriter.m main.m)
     FLAGS=(-fobjc-arc -fmodules "-fmodules-cache-path=$OUT/modules-ios" -arch arm64 "-miphoneos-version-min=$MIN_OS" -isysroot "$IOS_SDK" -Wall -Wextra -Werror -O2 -I.)
     # M7C10: main.m shows the screens of the M7C3105 Swift module, so every
     # link below includes it (and 3105's ZIP extractor).
     xcrun --sdk iphoneos swiftc -target "arm64-apple-ios$MIN_OS" -sdk "$IOS_SDK" -module-name M7C3105 -parse-as-library -O -wmo \
         -swift-version 5 -module-cache-path "$OUT/modules-swift-m7c" -import-objc-header M7C/M7C-Bridging.h \
-        -c M7C/Engine/*.swift M7C/UI/*.swift M7C/Host/*.swift -o "$OUT/M7C3105.o" > "$OUT/ios-swift-m7c.log" 2>&1 || {
+        -c M7C/Engine/*.swift M7C/UI/*.swift M7C/Host/*.swift M7C/Samae/*.swift M7C/CarCanvas/*.swift -o "$OUT/M7C3105.o" > "$OUT/ios-swift-m7c.log" 2>&1 || {
         cat "$OUT/ios-swift-m7c.log" >&2
         exit 1
     }
@@ -183,7 +184,7 @@ if [[ "${WQ_SKIP_IOS_CHECK:-0}" != 1 ]]; then
         cat "$OUT/ios-zip.log" >&2
         exit 1
     }
-    M7C_LINK=(-framework SwiftUI -framework Combine -framework CryptoKit -framework WebKit -framework Network -framework BackgroundTasks -framework SystemConfiguration -L "$IOS_SDK/usr/lib/swift" "$OUT/M7C3105.o" "$OUT/wallpaper_zip.o" vendor/AirliftFFI/ios-arm64/libairlift_ffi.a -Xlinker -export_dynamic -Xlinker -u -Xlinker _ALGetGrappaToken -liconv -lresolv)
+    M7C_LINK=(-framework SwiftUI -framework Combine -framework CryptoKit -framework WebKit -framework Network -framework BackgroundTasks -framework SystemConfiguration -framework ImageIO -framework CoreGraphics -framework CoreImage -framework AVFoundation -framework AVFAudio -framework CoreMedia -framework PhotosUI -framework QuickLook -L "$IOS_SDK/usr/lib/swift" "$OUT/M7C3105.o" "$OUT/wallpaper_zip.o" vendor/AirliftFFI/ios-arm64/libairlift_ffi.a -Xlinker -export_dynamic -Xlinker -u -Xlinker _ALGetGrappaToken -liconv -lresolv)
     xcrun --sdk iphoneos clang -fsyntax-only "${FLAGS[@]}" "${SOURCES[@]}" > "$OUT/ios-syntax.log" 2>&1 || {
         cat "$OUT/ios-syntax.log" >&2
         exit 1

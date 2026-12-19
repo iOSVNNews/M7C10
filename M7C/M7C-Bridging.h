@@ -2,3 +2,5 @@
 // It sees the access gate and the on-device pairing bridge, never WQ Files' internals.
 #import "Host/M7CAccess.h"
 #import "Host/M7CAirliftBridge.h"
+#import "Host/StatusBar.h"
+#import "Host/CCBitmapWriter.h"

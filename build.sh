@@ -8,6 +8,7 @@ set -euo pipefail
 ROOT=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 cd "$ROOT"
 MINIMUM_IOS_VERSION=26.0
+MINIMUM_SDK_STAMP=27.1
 FINAL_IPA=${WQFILES_FINAL_IPA:-WQFiles.ipa}
 
 # Publish only after the host regression suite passes. The packaged artifact
@@ -47,6 +48,18 @@ plist_value() {
     plutil -extract "$1" raw -o - "$2"
 }
 
+# "sdk" or "minos" from the binary's LC_BUILD_VERSION.
+build_version_field() {
+    xcrun vtool -show-build "$2" 2>/dev/null | awk -v field="$1" '$1 == field && !found { print $2; found = 1 }'
+}
+
+# An SDK version as one number to compare, major and minor: 27.1 -> 2701,
+# 27 -> 2700, 27.1.2 -> 2701. Fails for anything else.
+sdk_number() {
+    [[ "$1" =~ ^([0-9]+)(\.([0-9]+))?(\.[0-9]+)?$ ]] || return 1
+    printf '%d\n' $(( 10#${BASH_REMATCH[1]} * 100 + 10#${BASH_REMATCH[3]:-0} ))
+}
+
 fail() {
     echo "build validation failed: $*" >&2
     exit 1
@@ -67,8 +80,10 @@ EXPECTED_BUNDLE_ID=$(plist_value CFBundleIdentifier Info.plist)
 EXPECTED_VERSION=$(plist_value CFBundleShortVersionString Info.plist)
 EXPECTED_BUILD=$(plist_value CFBundleVersion Info.plist)
 EXPECTED_MINIMUM_OS=$(plist_value MinimumOSVersion Info.plist)
-APP_GROUP=$(/usr/libexec/PlistBuddy -c 'Print :com.apple.security.application-groups:0' entitlements.plist)
-[[ -n "$APP_GROUP" ]] || fail "entitlements.plist has no App Group"
+ENTITLEMENTS=${WQ_ENTITLEMENTS:-$ROOT/entitlements.plist}
+[[ -f "$ENTITLEMENTS" ]] || fail "entitlements file not found: $ENTITLEMENTS"
+APP_GROUP=$(/usr/libexec/PlistBuddy -c 'Print :com.apple.security.application-groups:0' "$ENTITLEMENTS")
+[[ -n "$APP_GROUP" ]] || fail "$(basename "$ENTITLEMENTS") has no App Group"
 # WQ Files' folder (Backups, AppBackups) shows in the Files app only with both
 # keys on; 0.9.12 and 0.9.13 shipped without it.
 for key in UIFileSharingEnabled LSSupportsOpeningDocumentsInPlace; do
@@ -113,7 +128,7 @@ M7C_OBJECT="$OUT/M7C3105.o"
 xcrun --sdk iphoneos swiftc -target "$SWIFT_TARGET" -sdk "$SDK" -module-name M7C3105 -parse-as-library -O -wmo \
     -swift-version 5 -module-cache-path "$OUT/ModuleCache" -import-objc-header M7C/M7C-Bridging.h \
     -emit-const-values-path "$OUT/M7C3105.swiftconstvalues" \
-    -c M7C/Engine/*.swift M7C/UI/*.swift M7C/Host/*.swift -o "$M7C_OBJECT"
+    -c M7C/Engine/*.swift M7C/UI/*.swift M7C/Host/*.swift M7C/Samae/*.swift M7C/CarCanvas/*.swift -o "$M7C_OBJECT"
 [[ -f "$M7C_OBJECT" ]] || fail "swiftc wrote no M7C3105 object"
 # 3105's ZIP entry extractor (C, zlib), built on its own: it is not held to
 # WQ Files' -Werror.
@@ -123,11 +138,19 @@ xcrun --sdk iphoneos clang -fobjc-arc -fmodules -fmodules-cache-path="$OUT/Modul
     -miphoneos-version-min="$MINIMUM_IOS_VERSION" \
     -isysroot "$SDK" -Wall -Wextra -Werror -O2 ${WQ_EXTRA_CFLAGS:-} \
     -framework UIKit -framework Foundation -framework Security -framework UniformTypeIdentifiers -framework JavaScriptCore \
-    -framework SwiftUI -framework Combine -framework CryptoKit -framework WebKit -framework Network -framework BackgroundTasks -framework SystemConfiguration -I. \
-    M7C/Host/M7CAccess.m M7C/Host/M7CAirliftBridge.m M7C/Host/M7CStyle.m "$M7C_OBJECT" "$OUT/wallpaper_zip.o" \
+    -framework SwiftUI -framework Combine -framework CryptoKit -framework WebKit -framework Network -framework BackgroundTasks -framework SystemConfiguration \
+    -framework ImageIO -framework CoreGraphics -framework CoreImage -framework AVFoundation -framework AVFAudio -framework CoreMedia -framework PhotosUI -framework QuickLook -I. \
+    M7C/Host/M7CAccess.m M7C/Host/M7CAirliftBridge.m M7C/Host/M7CStyle.m M7C/Host/StatusBar.m M7C/Host/CCBitmapWriter.m "$M7C_OBJECT" "$OUT/wallpaper_zip.o" \
     WQCore.m WQAccess.m WQMCMBridge.m WQHotdog.m WQScanTask.m WQLocalization.m WQLaunchServices.m WQUI.m WQSharing.m WQApps.m WQCache.m WQPlistEditor.m WQHexViewer.m WQSQLiteViewer.m WQSQLiteSave.m WQHealth.m WQTrash.m WQArchive.m WQSyntax.m WQMediaStream.m WQWebServer.m WQTheme.m WQInspector.m WQShortcuts.m WQCrash.m main.m "$SWIFT_OBJECT" \
     vendor/AirliftFFI/ios-arm64/libairlift_ffi.a \
     -L "$SDK/usr/lib/swift" -Xlinker -rpath -Xlinker /usr/lib/swift -Xlinker -export_dynamic -Xlinker -u -Xlinker _ALGetGrappaToken -lsqlite3 -lz -liconv -lresolv -o "$APP/WQFiles"
+LINKED_SDK=$(build_version_field sdk "$APP/WQFiles")
+LINKED_SDK_NUMBER=$(sdk_number "$LINKED_SDK") || fail "can't read the SDK the binary is linked with (vtool reported '$LINKED_SDK')"
+if (( LINKED_SDK_NUMBER < $(sdk_number "$MINIMUM_SDK_STAMP") )); then
+    xcrun vtool -set-build-version ios "$MINIMUM_IOS_VERSION" "$MINIMUM_SDK_STAMP" -replace \
+        -output "$APP/WQFiles" "$APP/WQFiles" >/dev/null || fail "vtool could not stamp SDK $MINIMUM_SDK_STAMP"
+    echo "linked with iOS SDK $LINKED_SDK; stamped SDK $MINIMUM_SDK_STAMP (full screen on the iPhone Duo)"
+fi
 cp Info.plist "$APP/Info.plist"
 # What the Shortcuts app reads to list the actions: without this folder in the
 # app, the Swift code is there but no action shows up.
@@ -196,8 +219,16 @@ if [[ -d "$ROOT/Resources/AirLift" ]]; then
     mkdir -p "$APP/AirLiftResources"
     cp -R "$ROOT/Resources/AirLift/." "$APP/AirLiftResources/"
 fi
+if [[ -d "$ROOT/Resources/Samae" ]]; then
+    cp -R "$ROOT/Resources/Samae/." "$APP/"
+fi
+BUILD_COMMIT=$(git -C "$ROOT" rev-parse --short=7 HEAD 2>/dev/null || true)
+if [[ -n "$BUILD_COMMIT" ]]; then
+    git -C "$ROOT" diff --quiet HEAD -- 2>/dev/null || BUILD_COMMIT="$BUILD_COMMIT+"
+    /usr/libexec/PlistBuddy -c "Add :WQBuildCommit string $BUILD_COMMIT" "$APP/Info.plist" >/dev/null
+fi
 plutil -convert binary1 "$APP/Info.plist"
-codesign -f -s - --entitlements entitlements.plist "$APP"
+codesign -f -s - --entitlements "$ENTITLEMENTS" "$APP"
 
 validate_app() {
     local app_path=$1
@@ -213,6 +244,14 @@ validate_app() {
         fail "build version does not match source metadata"
     [[ "$(plist_value MinimumOSVersion "$app_path/Info.plist")" == "$EXPECTED_MINIMUM_OS" ]] || \
         fail "minimum OS does not match source metadata"
+    local binary_sdk binary_minos binary_sdk_number
+    binary_sdk=$(build_version_field sdk "$app_path/WQFiles")
+    binary_minos=$(build_version_field minos "$app_path/WQFiles")
+    [[ "$binary_minos" == "$MINIMUM_IOS_VERSION" ]] || \
+        fail "the binary's minimum OS is '$binary_minos', not $MINIMUM_IOS_VERSION"
+    binary_sdk_number=$(sdk_number "$binary_sdk") || fail "can't read the binary's SDK ('$binary_sdk')"
+    (( binary_sdk_number >= $(sdk_number "$MINIMUM_SDK_STAMP") )) || \
+        fail "the binary names SDK $binary_sdk, older than $MINIMUM_SDK_STAMP: not full screen on the iPhone Duo"
     codesign --verify --deep --strict "$app_path"
     local signed_entitlements
     signed_entitlements=$(codesign -d --entitlements :- "$app_path" 2>&1) || \

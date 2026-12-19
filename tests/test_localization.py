@@ -32,6 +32,81 @@ def read_table(path: Path) -> dict[str, str]:
     return entries
 
 
+def objc_calls(source: str, name: str):
+    """(start offset, inner text) of each `name(...)` call, balanced."""
+    for match in re.finditer(r"\b" + re.escape(name) + r"\s*\(", source):
+        start = match.end()
+        depth, i = 1, start
+        in_string = escaped = False
+        while i < len(source) and depth:
+            char = source[i]
+            if in_string:
+                if escaped: escaped = False
+                elif char == "\\": escaped = True
+                elif char == '"': in_string = False
+            else:
+                if char == '"': in_string = True
+                elif char == "(": depth += 1
+                elif char == ")": depth -= 1
+            i += 1
+        yield match.start(), source[start:i - 1]
+
+
+def split_objc_args(body: str) -> list[str]:
+    args, depth = [], 0
+    start = 0
+    in_string = escaped = False
+    for i, char in enumerate(body):
+        if in_string:
+            if escaped: escaped = False
+            elif char == "\\": escaped = True
+            elif char == '"': in_string = False
+        else:
+            if char == '"': in_string = True
+            elif char in "([{": depth += 1
+            elif char in ")]}": depth -= 1
+            elif char == "," and depth == 0:
+                args.append(body[start:i].strip())
+                start = i + 1
+    args.append(body[start:].strip())
+    return args
+
+
+_OBJC_LITERAL = re.compile(r'@"((?:[^"\\]|\\.)*)"((?:\s*"(?:[^"\\]|\\.)*")*)')
+
+
+def direct_literals(expression: str) -> list[str]:
+    out = []
+    for match in _OBJC_LITERAL.finditer(expression):
+        raw = match.group(1) + "".join(re.findall(r'"((?:[^"\\]|\\.)*)"', match.group(2)))
+        out.append(json.loads('"' + raw + '"'))
+    return out
+
+
+POSITION = re.compile(r"^%(\d+)\$")
+
+
+def argument_types(value: str, where: str) -> list[str]:
+    """The placeholders of a translation in argument order.
+
+    A translation may reorder the arguments with positional specifiers
+    ("%2$@ ... %1$@"): then every placeholder must carry a position, the
+    positions must be 1..n once each, and the type at each position is what
+    the English key has there.
+    """
+    found = PLACEHOLDER.findall(value)
+    real = [item for item in found if item != "%%"]
+    positions = [POSITION.match(item) for item in real]
+    if not any(positions):
+        return found
+    if not all(positions) or len(real) != len(found):
+        raise AssertionError(f"{where}: positional and plain placeholders are mixed")
+    numbered = sorted((int(match.group(1)), POSITION.sub("%", item)) for match, item in zip(positions, real))
+    if [number for number, _ in numbered] != list(range(1, len(numbered) + 1)):
+        raise AssertionError(f"{where}: positions must be 1..{len(numbered)}, once each")
+    return [item for _, item in numbered]
+
+
 LANGUAGES = (
     "zh-Hans", "de", "ar", "it", "es", "ko", "pt-BR", "ru", "pl", "tr", "th", "vi", "ja",
     "fr", "nl", "sv", "da", "nb", "fi", "cs", "sk", "hu", "ro", "el", "he", "uk", "id", "ms",
@@ -53,7 +128,7 @@ class LocalizationTests(unittest.TestCase):
             table = read_table(ROOT / f"{language}.lproj/Localizable.strings")
             self.assertEqual(set(english), set(table), language)
             for key, value in table.items():
-                self.assertEqual(PLACEHOLDER.findall(key), PLACEHOLDER.findall(value), f"{language}: {key}")
+                self.assertEqual(PLACEHOLDER.findall(key), argument_types(value, f"{language}: {key}"), f"{language}: {key}")
                 self.assertTrue(value.strip() or not key.strip(), f"{language}: empty value for {key}")
                 self.assertIsNone(BIDI_CONTROLS.search(value), f"{language}: direction control in {key}")
                 self.assertEqual(Counter(INTENT_PARAMETER.findall(key)), Counter(INTENT_PARAMETER.findall(value)),
@@ -90,11 +165,52 @@ class LocalizationTests(unittest.TestCase):
                 self.assertNotEqual(english[key], table[key], f"{language}: {key}")
                 self.assertEqual(key.count("\n"), table[key].count("\n"), f"{language}: {key}")
 
+    def test_strings_used_in_code_are_in_the_tables(self):
+        """A text passed to WQLocalized… that is in no table shows in English everywhere.
+
+        hotd0g's texts included: they reach users on the health screen.
+        """
+        english = set(read_table(ROOT / "en.lproj/Localizable.strings"))
+        literal = r'@"((?:[^"\\]|\\.)*)"((?:\s*"(?:[^"\\]|\\.)*")*)'
+        call = re.compile(r"WQLocalized(?:Format|Nullable)?\(\s*" + literal)
+        continued = re.compile(r'"((?:[^"\\]|\\.)*)"')
+        not_text = {"%@\n%@"}
+        missing = []
+        for path in sorted(list(ROOT.glob("*.m")) + list(ROOT.glob("*.h"))):
+            source = path.read_text(encoding="utf-8")
+            for match in call.finditer(source):
+                raw = match.group(1) + "".join(continued.findall(match.group(2)))
+                key = json.loads('"' + raw + '"')
+                if key in english or key in not_text:
+                    continue
+                missing.append(f"{path.name}: {key[:80]}")
+        self.assertFalse(missing, "used in code but in no string table:\n" + "\n".join(sorted(set(missing))))
+
     def test_language_tables_have_identical_keys(self):
         english = read_table(ROOT / "en.lproj/Localizable.strings")
         chinese = read_table(ROOT / "zh-Hans.lproj/Localizable.strings")
         self.assertEqual(set(english), set(chinese))
         self.assertGreater(len(chinese), 600)
+
+    def test_messages_name_screens_by_their_translated_title(self):
+        # A message that sends the user to a screen ("send the Log", "see the
+        # Log") must use that screen's title in the same language: messages
+        # kept the English "Log", or another word than the Log screen's title
+        # (review Dec 19). The title's first letters are matched, so case
+        # endings (журнале, lokissa) still pass.
+        english = read_table(ROOT / "en.lproj/Localizable.strings")
+        pointing = re.compile(r"\bthe Log\b|\bLog\b(?= (screen|button|in))|Send the Log|send the Log")
+        keys = [key for key in english if pointing.search(key)]
+        self.assertGreaterEqual(len(keys), 5)
+        for language in LANGUAGES:
+            table = read_table(ROOT / f"{language}.lproj/Localizable.strings")
+            title = table["Log"]
+            stem = title.lower()[:max(3, min(5, len(title) - 1))] if len(title) > 3 else title.lower()
+            for key in keys:
+                value = table[key]
+                self.assertIn(stem, value.lower(), f"{language}: {key!r} doesn't name the Log screen ({title})")
+                if title != "Log":
+                    self.assertIsNone(re.search(r"\bLog\b", value), f"{language}: {key!r} keeps the English Log")
 
     def test_placeholders_are_preserved(self):
         chinese = read_table(ROOT / "zh-Hans.lproj/Localizable.strings")
@@ -161,6 +277,62 @@ class LocalizationTests(unittest.TestCase):
     def test_localized_lookup_honors_verbatim(self):
         source = (ROOT / "WQLocalization.m").read_text(encoding="utf-8")
         self.assertRegex(source, r"if \(!key\.length \|\| WQIsVerbatim\(key\)\) return key;")
+
+    def test_dialog_helpers_use_keys(self):
+        """Alert helpers localize their arguments, so those must be keys too.
+
+        This catches the class of bug where a new popup string was passed to
+        wq_alert/wq_alert_controller/wq_alert_action but never added to the
+        tables (it then shows in English in every language).
+        """
+        english = set(read_table(ROOT / "en.lproj/Localizable.strings"))
+        allowed = {"GitHub"}   # brand name, shown as is
+        helpers = {"wq_alert": (1, 2), "wq_alert_controller": (0, 1), "wq_alert_action": (0,)}
+        missing = []
+        for path in sorted(list(ROOT.glob("*.m"))):
+            source = path.read_text(encoding="utf-8")
+            for helper, indices in helpers.items():
+                for start, body in objc_calls(source, helper):
+                    args = split_objc_args(body)
+                    for index in indices:
+                        if index >= len(args): continue
+                        expression = args[index]
+                        # Verbatim text and composed/localized expressions are
+                        # handled by the call sites; only direct literals are
+                        # keys this test can prove.
+                        if "WQVerbatim" in expression or "WQLocalized" in expression:
+                            continue
+                        if "stringWithFormat" in expression:
+                            continue
+                        for text in direct_literals(expression):
+                            if text in english or text in allowed: continue
+                            if not re.search(r"[A-Za-z]{2,}", PLACEHOLDER.sub("", text)): continue
+                            line = source[:start].count("\n") + 1
+                            missing.append(f"{path.name}:{line}: {helper}: {text[:100]}")
+        self.assertFalse(missing, "dialog text passed to a localizing helper is in no table:\n" + "\n".join(sorted(set(missing))))
+
+    def test_runtime_label_arrays_use_keys(self):
+        """Arrays whose members reach WQLocalized at run time must hold keys.
+
+        A missing key in such an array is invisible to the literal scan and
+        shows in English on the screen (the health screen's hotd0g action
+        was one).
+        """
+        english = set(read_table(ROOT / "en.lproj/Localizable.strings"))
+        array = re.compile(r"NSArray\s*\*\s*(?:titles|filterTitles)\s*=\s*@\[([^\]]*)\]")
+        missing = []
+        for path in sorted(list(ROOT.glob("*.m"))):
+            source = path.read_text(encoding="utf-8")
+            for match in array.finditer(source):
+                for text in direct_literals(match.group(1)):
+                    if text in english: continue
+                    if not re.search(r"[A-Za-z]{2,}", text): continue
+                    line = source[:match.start()].count("\n") + 1
+                    missing.append(f"{path.name}:{line}: {text[:100]}")
+        self.assertFalse(missing, "label array entry is in no table:\n" + "\n".join(sorted(set(missing))))
+        theme = (ROOT / "WQTheme.m").read_text(encoding="utf-8")
+        self.assertIn('WQLocalized(@"Flow")', theme)
+        self.assertIn('WQLocalized(@"Minimal")', theme)
 
     def test_bundle_and_build_declare_localizations(self):
         info = plistlib.loads((ROOT / "Info.plist").read_bytes())

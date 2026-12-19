@@ -36,6 +36,15 @@ void m7c_set_app_container_fallback(NSString *_Nullable (^_Nullable resolver)(NS
 void m7c_set_access_backend_provider(NSString *(^_Nullable provider)(void));
 NSString *m7c_access_backend_name(void);
 
+// Installed app list provider returning @{ @"bundleID": ..., @"name": ..., @"containerPath": ..., @"bundlePath": ... }.
+void m7c_set_installed_apps_provider(NSArray<NSDictionary<NSString *, NSString *> *> *(^_Nullable provider)(void));
+NSArray<NSDictionary<NSString *, NSString *> *> *m7c_installed_apps(void);
+
+// POSIX immutable flag (UF_IMMUTABLE) helpers for CarPlay cache lock protection.
+// Returns YES when lstat succeeded (`*locked` set); NO with error detail on failure.
+BOOL m7c_file_is_locked(NSString *path, BOOL *locked, NSString *_Nullable *_Nullable error);
+BOOL m7c_set_file_locked(NSString *path, BOOL locked, NSString *_Nullable *_Nullable error);
+
 // Hardware machine identifier (e.g. "iPhone17,2").
 NSString *m7c_device_machine(void);
 

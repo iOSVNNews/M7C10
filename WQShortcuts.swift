@@ -16,7 +16,11 @@
 import AppIntents
 import Foundation
 
+// App Intents exist from iOS 16; on iOS 15 WQ Files runs without the
+// Shortcuts actions (build.sh weak-links AppIntents for that).
+
 // What an action shows when it fails: the same text the app would show.
+@available(iOS 16.0, *)
 struct WQShortcutFailure: Error, CustomLocalizedStringResourceConvertible {
     let message: String
     var localizedStringResource: LocalizedStringResource { "\(message)" }
@@ -24,6 +28,7 @@ struct WQShortcutFailure: Error, CustomLocalizedStringResourceConvertible {
 
 // File work blocks (it waits for the app's I/O queue): keep it off Swift's
 // cooperative threads.
+@available(iOS 16.0, *)
 private func wqRun(_ work: @escaping () -> WQShortcutResult) async throws -> WQShortcutResult {
     let result: WQShortcutResult = await withCheckedContinuation { continuation in
         DispatchQueue.global(qos: .userInitiated).async { continuation.resume(returning: work()) }
@@ -32,6 +37,7 @@ private func wqRun(_ work: @escaping () -> WQShortcutResult) async throws -> WQS
     return result
 }
 
+@available(iOS 16.0, *)
 struct WQListFolderIntent: AppIntent {
     static let title: LocalizedStringResource = "List Folder"
     static let description = IntentDescription("Gives the paths of everything in a folder, in any app's container. Needs Allow Shortcuts to Read Files in WQ Files' settings.",
@@ -50,6 +56,7 @@ struct WQListFolderIntent: AppIntent {
     }
 }
 
+@available(iOS 16.0, *)
 struct WQGetFileIntent: AppIntent {
     static let title: LocalizedStringResource = "Get File"
     static let description = IntentDescription("Gives a file from any app's container to the next action. Needs Allow Shortcuts to Read Files in WQ Files' settings.",
@@ -69,6 +76,7 @@ struct WQGetFileIntent: AppIntent {
     }
 }
 
+@available(iOS 16.0, *)
 struct WQSaveFileIntent: AppIntent {
     static let title: LocalizedStringResource = "Save File"
     static let description = IntentDescription(
@@ -109,6 +117,7 @@ struct WQSaveFileIntent: AppIntent {
     }
 }
 
+@available(iOS 16.0, *)
 struct WQCopyIntent: AppIntent {
     static let title: LocalizedStringResource = "Copy File or Folder"
     static let description = IntentDescription(
@@ -131,6 +140,7 @@ struct WQCopyIntent: AppIntent {
     }
 }
 
+@available(iOS 16.0, *)
 struct WQMoveIntent: AppIntent {
     static let title: LocalizedStringResource = "Move File or Folder"
     static let description = IntentDescription(
@@ -153,6 +163,7 @@ struct WQMoveIntent: AppIntent {
     }
 }
 
+@available(iOS 16.0, *)
 struct WQRenameIntent: AppIntent {
     static let title: LocalizedStringResource = "Rename File or Folder"
     static let description = IntentDescription(
@@ -175,6 +186,7 @@ struct WQRenameIntent: AppIntent {
     }
 }
 
+@available(iOS 16.0, *)
 struct WQNewFolderIntent: AppIntent {
     static let title: LocalizedStringResource = "New Folder"
     static let description = IntentDescription(
@@ -197,6 +209,7 @@ struct WQNewFolderIntent: AppIntent {
     }
 }
 
+@available(iOS 16.0, *)
 struct WQDeleteIntent: AppIntent {
     static let title: LocalizedStringResource = "Delete File or Folder"
     static let description = IntentDescription(
@@ -216,6 +229,7 @@ struct WQDeleteIntent: AppIntent {
     }
 }
 
+@available(iOS 16.0, *)
 struct WQCleanCachesIntent: AppIntent {
     static let title: LocalizedStringResource = "Clean App Caches"
     static let description = IntentDescription(
@@ -235,6 +249,23 @@ struct WQCleanCachesIntent: AppIntent {
     }
 }
 
+@available(iOS 16.0, *)
+struct WQCleanAllCachesIntent: AppIntent {
+    static let title: LocalizedStringResource = "Clean All App Caches"
+    static let description = IntentDescription(
+        "Clears Library/Caches and tmp of every app and app extension, like the Cache Cleaner, and gives the number of bytes freed. Apps that can't be cleaned are left out (see the Log in WQ Files). Needs Allow Shortcuts to Change Files and Allow Deleting in WQ Files.",
+        categoryName: "Apps")
+    static let openAppWhenRun = false
+
+    static var parameterSummary: some ParameterSummary { Summary("Clean the caches of all apps") }
+
+    func perform() async throws -> some IntentResult & ReturnsValue<Int> {
+        let result = try await wqRun { wq_shortcut_clean_all_caches() }
+        return .result(value: Int(clamping: result.bytes))
+    }
+}
+
+@available(iOS 16.0, *)
 struct WQBackUpAppIntent: AppIntent {
     static let title: LocalizedStringResource = "Back Up App Data"
     static let description = IntentDescription(
@@ -254,6 +285,7 @@ struct WQBackUpAppIntent: AppIntent {
     }
 }
 
+@available(iOS 16.0, *)
 struct WQBackUpAppGroupIntent: AppIntent {
     static let title: LocalizedStringResource = "Back Up App Group"
     static let description = IntentDescription(
@@ -273,6 +305,7 @@ struct WQBackUpAppGroupIntent: AppIntent {
     }
 }
 
+@available(iOS 16.0, *)
 struct WQListBackupsIntent: AppIntent {
     static let title: LocalizedStringResource = "List App Backups"
     static let description = IntentDescription(
@@ -293,6 +326,7 @@ struct WQListBackupsIntent: AppIntent {
     }
 }
 
+@available(iOS 16.0, *)
 struct WQRestoreBackupIntent: AppIntent {
     static let title: LocalizedStringResource = "Restore App Backup"
     static let description = IntentDescription(

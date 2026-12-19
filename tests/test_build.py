@@ -73,6 +73,31 @@ if [ "$1" = "appintentsmetadataprocessor" ]; then
     fi
     exit 0
 fi
+if [ "$1" = "vtool" ]; then
+    if [ "$2" = "-show-build" ]; then
+        if [ -f "$3.fake-build" ]; then read -r minos sdk < "$3.fake-build"
+        else minos=26.0; sdk=${FAKE_LINKED_SDK:-26.2}; fi
+        printf '%s:\nLoad command 9\n      cmd LC_BUILD_VERSION\n platform IOS\n    minos %s\n      sdk %s\n' "$3" "$minos" "$sdk"
+        if [ "${FAKE_VTOOL_TRAILER:-0}" = 1 ]; then
+            i=0; while [ $i -lt 20000 ]; do printf '     tool LD version 1100.0.%s\n' "$i"; i=$((i + 1)); done
+        fi
+        exit 0
+    fi
+    if [ "$2" = "-set-build-version" ]; then
+        if [ -n "${FAKE_VTOOL_LOG:-}" ]; then printf '%s\n' "$*" >> "$FAKE_VTOOL_LOG"; fi
+        if [ "${FAKE_VTOOL_FAIL:-0}" = 1 ]; then exit 1; fi
+        output=
+        previous=
+        for argument in "$@"; do
+            if [ "$previous" = "-output" ]; then output=$argument; fi
+            previous=$argument
+        done
+        test -n "$output"
+        if [ "${FAKE_VTOOL_IGNORED:-0}" != 1 ]; then printf '%s %s\n' "$4" "$5" > "$output.fake-build"; fi
+        exit 0
+    fi
+    exit 2
+fi
 if [ "$1" = "actool" ]; then
     compile=
     partial=
@@ -367,6 +392,52 @@ class StagedBuildTests(unittest.TestCase):
                 text=True, capture_output=True, check=False,
             )
             return result, final.exists()
+
+    def _build_sdk_case(self, **variables):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            final = root / "release" / "WQFiles.ipa"
+            final.parent.mkdir()
+            environment = self._fake_environment(root)
+            environment["WQFILES_FINAL_IPA"] = str(final)
+            environment["FAKE_VTOOL_LOG"] = str(root / "vtool.log")
+            environment.update(variables)
+            result = subprocess.run(
+                [str(BUILD)], cwd=ROOT, env=environment,
+                text=True, capture_output=True, check=False, timeout=120,
+            )
+            log = root / "vtool.log"
+            stamps = log.read_text(encoding="utf-8").splitlines() if log.exists() else []
+            build = None
+            if final.exists():
+                with zipfile.ZipFile(final) as archive:
+                    build = archive.read("Payload/WQFiles.app/WQFiles.fake-build").decode().split() \
+                        if "Payload/WQFiles.app/WQFiles.fake-build" in archive.namelist() else None
+            return result, final.exists(), stamps, build
+
+    def test_sdk_reader_survives_output_after_the_fields(self):
+        result, published, stamps, build = self._build_sdk_case(FAKE_LINKED_SDK="26.2", FAKE_VTOOL_TRAILER="1")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue(published)
+        self.assertEqual(build, ["26.0", "27.1"])
+
+    def test_older_sdk_is_stamped_27_keeping_ios_26(self):
+        result, published, stamps, build = self._build_sdk_case(FAKE_LINKED_SDK="26.2")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue(published)
+        self.assertEqual(len(stamps), 1)
+        self.assertIn("-set-build-version ios 26.0 27.1 -replace", stamps[0])
+        self.assertEqual(build, ["26.0", "27.1"])
+        self.assertIn("stamped SDK 27.1", result.stdout)
+
+    def test_sdk_27_1_and_later_are_left_alone(self):
+        for version in ("27.1", "27.1.2", "27.3", "28.0"):
+            with self.subTest(version=version):
+                result, published, stamps, build = self._build_sdk_case(FAKE_LINKED_SDK=version)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertTrue(published)
+                self.assertEqual(stamps, [])
+                self.assertIsNone(build)
 
     def test_missing_shortcuts_metadata_fails_the_build(self):
         result, published = self._build_with("FAKE_NO_INTENTS")

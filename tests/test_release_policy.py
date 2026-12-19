@@ -31,6 +31,17 @@ class ReleasePolicyTests(unittest.TestCase):
             entitlements["com.apple.security.application-groups"],
             ["group.vn.iosvn.m7c10"],
         )
+        self.assertNotIn("com.apple.developer.siri", entitlements)
+
+    def test_hotdog_entitlements_keep_the_group_and_add_siri(self):
+        with (ROOT / "entitlements-hotd0g.plist").open("rb") as plist_file:
+            entitlements = plistlib.load(plist_file)
+        self.assertEqual(
+            entitlements["com.apple.security.application-groups"],
+            ["group.vn.iosvn.m7c10"],
+        )
+        self.assertIs(entitlements.get("com.apple.developer.siri"), True)
+        self.assertNotIn("application-identifier", entitlements)
 
     def test_catalog_policy_is_explicitly_26_0(self):
         # Load the updater and check its active constant, not source text.

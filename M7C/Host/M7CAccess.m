@@ -12,7 +12,9 @@
 #import <mach-o/getsect.h>
 #import <objc/message.h>
 #import <string.h>
+#import <sys/stat.h>
 #import <sys/utsname.h>
+#import <errno.h>
 #import "WQAccess.h"
 #import "WQLaunchServices.h"
 #import "WQLocalization.h"
@@ -38,6 +40,7 @@ BOOL m7c_is_app_data_container(NSString *path)
 
 static NSString *_Nullable (^m7c_container_fallback)(NSString *);
 static NSString *(^m7c_backend_provider)(void);
+static NSArray<NSDictionary<NSString *, NSString *> *> *(^m7c_apps_provider)(void);
 
 void m7c_set_app_container_fallback(NSString *_Nullable (^resolver)(NSString *))
 {
@@ -52,6 +55,80 @@ void m7c_set_access_backend_provider(NSString *(^provider)(void))
 NSString *m7c_access_backend_name(void)
 {
     return m7c_backend_provider ? m7c_backend_provider() : @"worse_query";
+}
+
+void m7c_set_installed_apps_provider(NSArray<NSDictionary<NSString *, NSString *> *> *(^provider)(void))
+{
+    m7c_apps_provider = [provider copy];
+}
+
+NSArray<NSDictionary<NSString *, NSString *> *> *m7c_installed_apps(void)
+{
+    if (m7c_apps_provider) return m7c_apps_provider() ?: @[];
+    if (!wq_display_names_loaded()) wq_load_display_names();
+    NSArray<NSString *> *paths = wq_ls_container_paths(nil) ?: @[];
+    NSMutableArray<NSDictionary<NSString *, NSString *> *> *out = [NSMutableArray array];
+    NSMutableSet<NSString *> *seen = [NSMutableSet set];
+    for (NSString *path in paths) {
+        if (!m7c_is_app_data_container(path)) continue;
+        NSString *bid = wq_bundle_id_for_container(path) ?: wq_container_label(path);
+        if (!bid.length || [seen containsObject:bid]) continue;
+        [seen addObject:bid];
+        [out addObject:@{
+            @"bundleID": bid,
+            @"name": bid.pathExtension.length ? bid : bid,
+            @"containerPath": path,
+            @"bundlePath": @"",
+        }];
+    }
+    return [out copy];
+}
+
+BOOL m7c_file_is_locked(NSString *path, BOOL *locked, NSString *_Nullable *_Nullable error)
+{
+    if (locked) *locked = NO;
+    if (error) *error = nil;
+    const char *fsPath = path.fileSystemRepresentation;
+    if (!fsPath || !path.length) {
+        if (error) *error = @"Empty path";
+        return NO;
+    }
+    struct stat st;
+    if (lstat(fsPath, &st) != 0) {
+        if (error) *error = @(strerror(errno));
+        return NO;
+    }
+    if (locked) *locked = (st.st_flags & UF_IMMUTABLE) != 0;
+    return YES;
+}
+
+BOOL m7c_set_file_locked(NSString *path, BOOL locked, NSString *_Nullable *_Nullable error)
+{
+    if (error) *error = nil;
+    const char *fsPath = path.fileSystemRepresentation;
+    if (!fsPath || !path.length) {
+        if (error) *error = @"Empty path";
+        return NO;
+    }
+    struct stat st;
+    if (lstat(fsPath, &st) != 0) {
+        if (error) *error = @(strerror(errno));
+        return NO;
+    }
+    if (!S_ISREG(st.st_mode)) {
+        if (error) *error = @"Not a regular file";
+        return NO;
+    }
+    uint32_t nextFlags = locked ? (st.st_flags | UF_IMMUTABLE) : (st.st_flags & ~(uint32_t)UF_IMMUTABLE);
+    if (chflags(fsPath, nextFlags) != 0) {
+        if (error) *error = @(strerror(errno));
+        return NO;
+    }
+    if (lstat(fsPath, &st) != 0 || (((st.st_flags & UF_IMMUTABLE) != 0) != locked)) {
+        if (error) *error = @"Lock state verification failed";
+        return NO;
+    }
+    return YES;
 }
 
 NSString *m7c_device_machine(void)

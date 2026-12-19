@@ -24,6 +24,10 @@ NS_ASSUME_NONNULL_BEGIN
 + (UIViewController *)airliftController;
 // Create, store and export an on-device RemotePairing file (iOS 27+).
 + (UIViewController *)pairingController;
+// Samae system toolbox (custom icons, status bar, badges, video/lock wallpapers, prefs, ScreenTime, etc.).
++ (UIViewController *)toolboxController;
+// CarCanvas CarPlay wallpaper replacement, lock protection, crop and backups.
++ (UIViewController *)carplayController;
 // Register the user-initiated continued-processing task during app launch.
 + (void)registerPairingBackgroundTask;
 // What M7C10 is made of, with credits.
