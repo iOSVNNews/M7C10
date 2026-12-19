@@ -149,7 +149,7 @@ final class M7CPairingController: NSObject, ObservableObject, NetServiceDelegate
         let request = BGContinuedProcessingTaskRequest(
             identifier: Self.taskIdentifier,
             title: "M7C10 Pairing",
-            subtitle: "Waiting for Developer Mode confirmation"
+            subtitle: AppLanguage.current.text("m7c.pairing.waiting_devmode")
         )
         // Prefer BGContinuedProcessingTask when available, but fall back
         // immediately to an in-process UIBackgroundTask if iOS defers or
@@ -334,7 +334,7 @@ final class M7CPairingController: NSObject, ObservableObject, NetServiceDelegate
                 self.continuedTask?.progress.completedUnitCount = 20
                 self.continuedTask?.updateTitle(
                     "M7C10 Pairing",
-                    subtitle: "Open Developer Mode and pair with M7C10"
+                    subtitle: AppLanguage.current.text("m7c.pairing.open_devmode")
                 )
             }
         }

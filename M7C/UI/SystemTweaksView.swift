@@ -738,7 +738,7 @@ private struct CacheExtraValueEditSheet: View {
         NavigationStack {
             Form {
                 Section(entry.key) {
-                    Picker("Type", selection: $kind) {
+                    Picker(language.text("tweaks.mg.type"), selection: $kind) {
                         ForEach(MGValueKind.allCases) { k in
                             Text(k.rawValue).tag(k)
                         }

@@ -103,14 +103,14 @@ struct TerminalView: View {
             Circle()
                 .fill(session.busy ? Color.orange : Color(red: 0.30, green: 0.86, blue: 0.55))
                 .frame(width: 8, height: 8)
-            Text("M7C10 Terminal")
+            Text(L10n.pick(zh: "M7C10 终端", en: "M7C10 Terminal", vi: "M7C10 Terminal"))
                 .font(.system(size: 12, weight: .semibold, design: .monospaced))
                 .foregroundStyle(.white)
             if session.busy {
                 ProgressView()
                     .controlSize(.mini)
                     .tint(.orange)
-                Text(L10n.pick(zh: "运行中", en: "running"))
+                Text(L10n.pick(zh: "运行中", en: "running", vi: "đang chạy"))
                     .font(.system(size: 9.5, design: .monospaced))
                     .foregroundStyle(.orange)
             }
@@ -132,14 +132,14 @@ struct TerminalView: View {
                     .foregroundStyle(Color(white: 0.72))
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(L10n.t("清空"))
+            .accessibilityLabel(L10n.pick(zh: "清空", en: "Clear", vi: "Xoá"))
             Button {
                 pasteFromClipboard()
             } label: {
                 HStack(spacing: 3) {
                     Image(systemName: "doc.on.clipboard")
                         .font(.system(size: 11, weight: .medium))
-                    Text(L10n.pick(zh: "粘贴", en: "Paste"))
+                    Text(L10n.pick(zh: "粘贴", en: "Paste", vi: "Dán"))
                         .font(.system(size: 10, weight: .medium))
                 }
                 .foregroundStyle(Color(white: 0.78))
@@ -148,7 +148,7 @@ struct TerminalView: View {
                 .background(RoundedRectangle(cornerRadius: 7).fill(Color.white.opacity(0.07)))
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(L10n.pick(zh: "粘贴命令", en: "Paste command"))
+            .accessibilityLabel(L10n.pick(zh: "粘贴命令", en: "Paste command", vi: "Dán lệnh"))
             Button {
                 UIPasteboard.general.string = session.transcript
             } label: {
@@ -157,7 +157,7 @@ struct TerminalView: View {
                     .foregroundStyle(Color(white: 0.72))
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(L10n.t("复制"))
+            .accessibilityLabel(L10n.pick(zh: "复制", en: "Copy", vi: "Sao chép"))
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 9)
@@ -179,7 +179,7 @@ struct TerminalView: View {
                                 .font(.system(size: 10, weight: .bold))
                             Text("⌃C")
                                 .font(.system(size: 11, weight: .bold, design: .monospaced))
-                            Text(L10n.pick(zh: "中断", en: "Interrupt"))
+                            Text(L10n.pick(zh: "中断", en: "Interrupt", vi: "Ngắt"))
                                 .font(.system(size: 10, weight: .medium))
                         }
                         .foregroundStyle(Color(red: 1.0, green: 0.72, blue: 0.36))
@@ -197,7 +197,7 @@ struct TerminalView: View {
                         HStack(spacing: 5) {
                             Image(systemName: "stop.fill")
                                 .font(.system(size: 10, weight: .bold))
-                            Text(L10n.pick(zh: "强制终止", en: "Force kill"))
+                            Text(L10n.pick(zh: "强制终止", en: "Force kill", vi: "Buộc dừng"))
                                 .font(.system(size: 10.5, weight: .semibold))
                         }
                         .foregroundStyle(session.busy ? Color(red: 1.0, green: 0.38, blue: 0.36) : Color(white: 0.42))
@@ -232,8 +232,8 @@ struct TerminalView: View {
                     .truncationMode(.middle)
                 Spacer()
                 Text(session.busy
-                     ? L10n.pick(zh: "可随时 ⌃C 中断或强制终止", en: "Use ⌃C or Force kill to interrupt")
-                     : L10n.pick(zh: "默认无超时 · 支持方向键/历史/Tab", en: "No timeout by default · arrows/history/Tab"))
+                     ? L10n.pick(zh: "可随时 ⌃C 中断或强制终止", en: "Use ⌃C or Force kill to interrupt", vi: "Dùng ⌃C hoặc Buộc dừng để ngắt")
+                     : L10n.pick(zh: "默认无超时 · 支持方向键/历史/Tab", en: "No timeout by default · arrows/history/Tab", vi: "Không giới hạn thời gian · mũi tên/lịch sử/Tab"))
                     .font(.system(size: 8.5, design: .monospaced))
                     .foregroundStyle(Color(white: 0.42))
                     .lineLimit(1)

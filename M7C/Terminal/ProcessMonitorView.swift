@@ -82,7 +82,7 @@ struct ProcessMonitorView: View {
                             HStack {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(row.name).font(.body.weight(.medium)).foregroundStyle(.primary)
-                                    Text("PID \(row.pid) · PPID \(row.ppid) · \(row.threads) thr")
+                                    Text("PID \(row.pid) · PPID \(row.ppid) · \(row.threads) \(L10n.pick(zh: "线程", en: "thr", vi: "luồng"))")
                                         .font(.caption.monospaced()).foregroundStyle(.secondary)
                                     if !row.path.isEmpty {
                                         Text(row.path).font(.caption2.monospaced()).foregroundStyle(.tertiary).lineLimit(1)
