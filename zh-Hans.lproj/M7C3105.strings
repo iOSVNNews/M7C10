@@ -39,7 +39,16 @@
 "tweaks.mg.slots_unavailable" = "此版本无法解析 CacheData 二进制槽位；仍可编辑 CacheExtra。";
 "tweaks.mg.unavailable" = "无法访问 SystemGroup，MobileGestalt 缓存不可用。";
 "tweaks.config.unavailable" = "无法访问 SystemGroup，配置描述文件不可用。";
-"tweaks.systemgroup_hotdog_note" = "当前 iOS 版本正在使用 hotd0g（worse_query 已在 iOS 27.3 beta 2+ 修复），仅可访问 /private/var/mobile，无法打开 /var/containers/Shared/SystemGroup。";
+"tweaks.reading" = "正在检查访问权限…";
+"tweaks.status.limited" = "部分设置不可用，请查看下方各项说明。";
+"tweaks.status.missing" = "找不到设置文件。";
+"tweaks.status.invalid" = "无法读取设置文件格式。";
+"tweaks.status.failed" = "无法读取设置，请重新加载状态。";
+"process.visible" = "可见进程";
+"process.no_matches" = "没有符合搜索条件的进程。";
+"process.only_self" = "无法获取系统进程列表，仅显示 M7C10 自身进程。";
+"process.partial" = "无法获取完整列表，仅显示可访问的进程。";
+"process.detail_unavailable" = "无法获取指标。进程可能已退出或受到 iOS 权限限制。";
 "tweaks.mg.manual_editor" = "CacheExtra 键值编辑器";
 "tweaks.mg.search_keys" = "搜索 CacheExtra 键";
 "tweaks.mg.save" = "应用";

@@ -162,11 +162,8 @@ enum SystemProcessTools {
         }
 
         let fallback = fast.isEmpty ? [selfProcessRow()] : fast
-        let notice = L10n.pick(
-            zh: "系统级 trace 被沙盒拒绝；当前显示沙盒内可见进程。",
-            en: "System trace is restricted by the sandbox; showing sandbox-visible process(es).",
-            vi: "Sandbox từ chối trace toàn hệ thống; đang hiển thị tiến trình trong phạm vi sandbox."
-        )
+        let onlySelf = fallback.count == 1 && fallback.first?.pid == getpid()
+        let notice = L10n.t(onlySelf ? "process.only_self" : "process.partial")
         return ProcessSnapshot(rows: fallback, notice: notice)
     }
 
@@ -206,6 +203,10 @@ enum SystemProcessTools {
     // MARK: - Metrics
 
     static func metrics(pid: Int32) async throws -> String {
+        // Use our own task counters directly when the system-wide sample is unavailable.
+        if pid == getpid(), cachedNotice != nil {
+            return selfMetricsReport(row: selfProcessRow())
+        }
         do {
             let sections: [[String: Any]] = try await withCheckedThrowingContinuation { continuation in
                 ProcessMetricSampler.fetch(forProcessIdentifier: pid) { sections, error in
@@ -323,6 +324,10 @@ enum SystemProcessTools {
         if task_threads(mach_task_self_, &threadList, &threadCount) == KERN_SUCCESS {
             threads = Int(threadCount)
             if let threadList {
+                // task_threads returns a send right for each thread as well as the array.
+                for i in 0..<threads {
+                    mach_port_deallocate(mach_task_self_, threadList[i])
+                }
                 let bytes = vm_size_t(threadCount) * vm_size_t(MemoryLayout<thread_t>.stride)
                 vm_deallocate(mach_task_self_, vm_address_t(bitPattern: threadList), bytes)
             }

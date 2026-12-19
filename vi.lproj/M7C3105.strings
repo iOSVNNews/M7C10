@@ -117,7 +117,16 @@
 "tweaks.mg.slots_unavailable" = "Bản iOS này không đọc được slot CacheData; CacheExtra vẫn sửa được.";
 "tweaks.mg.unavailable" = "Không đọc được MobileGestalt cache vì chưa có quyền truy cập SystemGroup.";
 "tweaks.config.unavailable" = "Không đọc được Hồ sơ cấu hình vì chưa có quyền truy cập SystemGroup.";
-"tweaks.systemgroup_hotdog_note" = "Bản iOS này đang chạy bằng hotd0g (worse_query đã bị vá từ iOS 27.3 beta 2+), chỉ truy cập được /private/var/mobile và không mở được /var/containers/Shared/SystemGroup.";
+"tweaks.reading" = "Đang kiểm tra quyền truy cập…";
+"tweaks.status.limited" = "Một số mục không khả dụng. Xem lý do ở từng mục bên dưới.";
+"tweaks.status.missing" = "Không tìm thấy tệp cấu hình.";
+"tweaks.status.invalid" = "Không đọc được định dạng tệp cấu hình.";
+"tweaks.status.failed" = "Không đọc được dữ liệu. Hãy tải lại trạng thái.";
+"process.visible" = "Tiến trình có thể xem";
+"process.no_matches" = "Không có tiến trình nào khớp với từ khóa.";
+"process.only_self" = "Không lấy được danh sách toàn hệ thống. Chỉ hiển thị tiến trình của M7C10.";
+"process.partial" = "Không lấy được danh sách toàn hệ thống. Chỉ hiển thị các tiến trình ứng dụng có thể đọc.";
+"process.detail_unavailable" = "Không đọc được thông số. Tiến trình có thể đã dừng hoặc iOS giới hạn quyền truy cập.";
 "tweaks.mg.manual_editor" = "Trình sửa khoá CacheExtra";
 "tweaks.mg.search_keys" = "Tìm khoá CacheExtra";
 "tweaks.mg.save" = "Áp dụng";

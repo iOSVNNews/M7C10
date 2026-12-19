@@ -117,7 +117,16 @@
 "tweaks.mg.slots_unavailable" = "Binary CacheData slots could not be resolved on this build; CacheExtra keys still work.";
 "tweaks.mg.unavailable" = "MobileGestalt cache is unavailable without SystemGroup access.";
 "tweaks.config.unavailable" = "Configuration Profiles are unavailable without SystemGroup access.";
-"tweaks.systemgroup_hotdog_note" = "This iOS build uses hotd0g (worse_query was patched in iOS 27.3 beta 2+), which only reaches /private/var/mobile and cannot open /var/containers/Shared/SystemGroup.";
+"tweaks.reading" = "Checking access…";
+"tweaks.status.limited" = "Some settings are unavailable. See each section for details.";
+"tweaks.status.missing" = "The settings file was not found.";
+"tweaks.status.invalid" = "The settings file format could not be read.";
+"tweaks.status.failed" = "Could not read the settings. Reload the status to try again.";
+"process.visible" = "Visible processes";
+"process.no_matches" = "No processes match your search.";
+"process.only_self" = "The system list is unavailable. Only M7C10 is shown.";
+"process.partial" = "The full system list is unavailable. Only accessible processes are shown.";
+"process.detail_unavailable" = "Metrics unavailable. The process may have exited or iOS may restrict access.";
 "tweaks.mg.manual_editor" = "CacheExtra Key-Value Editor";
 "tweaks.mg.search_keys" = "Search CacheExtra keys";
 "tweaks.mg.save" = "Apply";
