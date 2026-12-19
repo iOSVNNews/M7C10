@@ -115,6 +115,9 @@
 "tweaks.mg.unlock_china" = "Unlock China Restrictions (green-tea)";
 "tweaks.mg.wapi_to_wifi" = "Show WLAN as Wi-Fi (wapi)";
 "tweaks.mg.slots_unavailable" = "Binary CacheData slots could not be resolved on this build; CacheExtra keys still work.";
+"tweaks.mg.unavailable" = "MobileGestalt cache is unavailable without SystemGroup access.";
+"tweaks.config.unavailable" = "Configuration Profiles are unavailable without SystemGroup access.";
+"tweaks.systemgroup_hotdog_note" = "This iOS build uses hotd0g (worse_query was patched in iOS 27.3 beta 2+), which only reaches /private/var/mobile and cannot open /var/containers/Shared/SystemGroup.";
 "tweaks.mg.manual_editor" = "CacheExtra Key-Value Editor";
 "tweaks.mg.search_keys" = "Search CacheExtra keys";
 "tweaks.mg.save" = "Apply";

@@ -37,6 +37,9 @@
 "tweaks.mg.unlock_china" = "解除国行限制 (green-tea)";
 "tweaks.mg.wapi_to_wifi" = "无线局域网改 Wi-Fi (wapi)";
 "tweaks.mg.slots_unavailable" = "此版本无法解析 CacheData 二进制槽位；仍可编辑 CacheExtra。";
+"tweaks.mg.unavailable" = "无法访问 SystemGroup，MobileGestalt 缓存不可用。";
+"tweaks.config.unavailable" = "无法访问 SystemGroup，配置描述文件不可用。";
+"tweaks.systemgroup_hotdog_note" = "当前 iOS 版本正在使用 hotd0g（worse_query 已在 iOS 27.3 beta 2+ 修复），仅可访问 /private/var/mobile，无法打开 /var/containers/Shared/SystemGroup。";
 "tweaks.mg.manual_editor" = "CacheExtra 键值编辑器";
 "tweaks.mg.search_keys" = "搜索 CacheExtra 键";
 "tweaks.mg.save" = "应用";

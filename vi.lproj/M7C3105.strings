@@ -115,6 +115,9 @@
 "tweaks.mg.unlock_china" = "Mở giới hạn bản Trung (green-tea)";
 "tweaks.mg.wapi_to_wifi" = "Đổi WLAN thành Wi-Fi (wapi)";
 "tweaks.mg.slots_unavailable" = "Bản iOS này không đọc được slot CacheData; CacheExtra vẫn sửa được.";
+"tweaks.mg.unavailable" = "Không đọc được MobileGestalt cache vì chưa có quyền truy cập SystemGroup.";
+"tweaks.config.unavailable" = "Không đọc được Hồ sơ cấu hình vì chưa có quyền truy cập SystemGroup.";
+"tweaks.systemgroup_hotdog_note" = "Bản iOS này đang chạy bằng hotd0g (worse_query đã bị vá từ iOS 27.3 beta 2+), chỉ truy cập được /private/var/mobile và không mở được /var/containers/Shared/SystemGroup.";
 "tweaks.mg.manual_editor" = "Trình sửa khoá CacheExtra";
 "tweaks.mg.search_keys" = "Tìm khoá CacheExtra";
 "tweaks.mg.save" = "Áp dụng";

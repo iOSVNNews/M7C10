@@ -134,6 +134,10 @@ struct SystemTweaksView: View {
         }
     }
 
+    private var usesHotdogBackend: Bool {
+        m7c_access_backend_name().lowercased().contains("hotd0g")
+    }
+
     private var statusSection: some View {
         Section(language.text("tweaks.section.status")) {
             HStack(spacing: 12) {
@@ -158,8 +162,8 @@ struct SystemTweaksView: View {
                         .font(.caption.monospaced())
                         .foregroundStyle(AppTheme.textMuted)
                 }
-            } else if let gestaltError {
-                Text(gestaltError)
+            } else if gestaltError != nil {
+                Text(usesHotdogBackend ? language.text("tweaks.systemgroup_hotdog_note") : (gestaltError ?? ""))
                     .font(.m7c(.footnote))
                     .foregroundStyle(.orange)
             }
@@ -173,54 +177,54 @@ struct SystemTweaksView: View {
 
     private var mobileGestaltSection: some View {
         Section {
-            Picker(language.text("tweaks.mg.subtype"), selection: $selectedSubtypeID) {
-                ForEach(MGDeviceSubtypePreset.presets) { preset in
-                    Text(preset.title).tag(preset.id)
-                }
-                Text(language.text("tweaks.mg.subtype_custom")).tag(-1)
-            }
-            .onChange(of: selectedSubtypeID) { _, newValue in
-                useCustomSubtype = (newValue == -1)
-            }
-
-            if useCustomSubtype {
-                TextField(language.text("tweaks.mg.subtype_placeholder"), text: $customSubtypeText)
-                    .keyboardType(.numberPad)
-                    .font(.body.monospaced())
-            }
-
-            HStack {
-                Text(language.text("tweaks.mg.model_name"))
-                    .font(.m7c(.subheadline))
-                TextField(language.text("tweaks.mg.model_name_placeholder"), text: $modelNameText)
-                    .multilineTextAlignment(.trailing)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-            }
-
-            if let layout = snapshot?.layout {
-                Toggle(language.text("tweaks.mg.unlock_china"), isOn: $unlockChina)
-                if layout.wapiIndex != nil {
-                    Toggle(language.text("tweaks.mg.wapi_to_wifi"), isOn: $wapiToWifi)
-                }
-                ForEach(MGFeatureToggleDescriptor.curatedToggles) { item in
-                    if layout.slotIndex(forKey: item.key) != nil {
-                        Toggle(
-                            language.text(item.titleKey),
-                            isOn: Binding(
-                                get: { featureStates[item.key] ?? false },
-                                set: { featureStates[item.key] = $0 }
-                            )
-                        )
-                    }
-                }
-            } else {
-                Text(language.text("tweaks.mg.slots_unavailable"))
-                    .font(.m7c(.footnote))
-                    .foregroundStyle(AppTheme.textMuted)
-            }
-
             if let snapshot {
+                Picker(language.text("tweaks.mg.subtype"), selection: $selectedSubtypeID) {
+                    ForEach(MGDeviceSubtypePreset.presets) { preset in
+                        Text(preset.title).tag(preset.id)
+                    }
+                    Text(language.text("tweaks.mg.subtype_custom")).tag(-1)
+                }
+                .onChange(of: selectedSubtypeID) { _, newValue in
+                    useCustomSubtype = (newValue == -1)
+                }
+
+                if useCustomSubtype {
+                    TextField(language.text("tweaks.mg.subtype_placeholder"), text: $customSubtypeText)
+                        .keyboardType(.numberPad)
+                        .font(.body.monospaced())
+                }
+
+                HStack {
+                    Text(language.text("tweaks.mg.model_name"))
+                        .font(.m7c(.subheadline))
+                    TextField(language.text("tweaks.mg.model_name_placeholder"), text: $modelNameText)
+                        .multilineTextAlignment(.trailing)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                }
+
+                if let layout = snapshot.layout {
+                    Toggle(language.text("tweaks.mg.unlock_china"), isOn: $unlockChina)
+                    if layout.wapiIndex != nil {
+                        Toggle(language.text("tweaks.mg.wapi_to_wifi"), isOn: $wapiToWifi)
+                    }
+                    ForEach(MGFeatureToggleDescriptor.curatedToggles) { item in
+                        if layout.slotIndex(forKey: item.key) != nil {
+                            Toggle(
+                                language.text(item.titleKey),
+                                isOn: Binding(
+                                    get: { featureStates[item.key] ?? false },
+                                    set: { featureStates[item.key] = $0 }
+                                )
+                            )
+                        }
+                    }
+                } else {
+                    Text(language.text("tweaks.mg.slots_unavailable"))
+                        .font(.m7c(.footnote))
+                        .foregroundStyle(AppTheme.textMuted)
+                }
+
                 NavigationLink {
                     CacheExtraEditorView(
                         initialEntries: Self.buildCacheExtraEntries(from: snapshot.cacheExtra),
@@ -233,66 +237,75 @@ struct SystemTweaksView: View {
                         systemImage: "list.bullet.rectangle"
                     )
                 }
-            }
 
-            Button {
-                performApplyMobileGestalt()
-            } label: {
-                Label(language.text("tweaks.mg.apply"), systemImage: "checkmark.circle.fill")
-            }
-            .disabled(snapshot == nil || isBusy)
-
-            if snapshot?.hasOriginalBackup == true {
-                Button(role: .destructive) {
-                    alert = TweaksAlert(kind: .confirmRestoreGestalt)
+                Button {
+                    performApplyMobileGestalt()
                 } label: {
-                    Label(language.text("tweaks.mg.restore"), systemImage: "arrow.uturn.backward")
+                    Label(language.text("tweaks.mg.apply"), systemImage: "checkmark.circle.fill")
                 }
                 .disabled(isBusy)
-            }
 
-            Button(role: .destructive) {
-                alert = TweaksAlert(kind: .confirmResetGestalt)
-            } label: {
-                Label(language.text("tweaks.mg.reset"), systemImage: "trash")
+                if snapshot.hasOriginalBackup {
+                    Button(role: .destructive) {
+                        alert = TweaksAlert(kind: .confirmRestoreGestalt)
+                    } label: {
+                        Label(language.text("tweaks.mg.restore"), systemImage: "arrow.uturn.backward")
+                    }
+                    .disabled(isBusy)
+                }
+
+                Button(role: .destructive) {
+                    alert = TweaksAlert(kind: .confirmResetGestalt)
+                } label: {
+                    Label(language.text("tweaks.mg.reset"), systemImage: "trash")
+                }
+                .disabled(isBusy)
+            } else {
+                Text(language.text("tweaks.mg.unavailable"))
+                    .font(.m7c(.footnote))
+                    .foregroundStyle(AppTheme.textMuted)
             }
-            .disabled(snapshot == nil || isBusy)
         } header: {
             Text(language.text("tweaks.section.mobilegestalt"))
         } footer: {
-            Text(language.text("tweaks.mg.footer"))
-                .font(.m7c(.footnote))
+            if snapshot != nil {
+                Text(language.text("tweaks.mg.footer"))
+                    .font(.m7c(.footnote))
+            }
         }
     }
 
     private var configTweaksSection: some View {
         Section {
             if let configError {
-                Text(configError)
+                Text(usesHotdogBackend ? language.text("tweaks.config.unavailable") : configError)
                     .font(.m7c(.footnote))
-                    .foregroundStyle(.orange)
-            }
-            TextField(language.text("tweaks.config.footnote_placeholder"), text: $footnoteText)
-                .autocorrectionDisabled()
-
-            Toggle(language.text("tweaks.config.supervised"), isOn: $isSupervised)
-
-            if isSupervised {
-                TextField(language.text("tweaks.config.org_placeholder"), text: $organizationName)
+                    .foregroundStyle(AppTheme.textMuted)
+            } else {
+                TextField(language.text("tweaks.config.footnote_placeholder"), text: $footnoteText)
                     .autocorrectionDisabled()
-            }
 
-            Button {
-                performApplyConfigTweaks()
-            } label: {
-                Label(language.text("tweaks.config.apply"), systemImage: "slider.horizontal.3")
+                Toggle(language.text("tweaks.config.supervised"), isOn: $isSupervised)
+
+                if isSupervised {
+                    TextField(language.text("tweaks.config.org_placeholder"), text: $organizationName)
+                        .autocorrectionDisabled()
+                }
+
+                Button {
+                    performApplyConfigTweaks()
+                } label: {
+                    Label(language.text("tweaks.config.apply"), systemImage: "slider.horizontal.3")
+                }
+                .disabled(isBusy)
             }
-            .disabled(isBusy)
         } header: {
             Text(language.text("tweaks.section.config"))
         } footer: {
-            Text(language.text("tweaks.config.footer"))
-                .font(.m7c(.footnote))
+            if configError == nil {
+                Text(language.text("tweaks.config.footer"))
+                    .font(.m7c(.footnote))
+            }
         }
     }
 
