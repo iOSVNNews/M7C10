@@ -136,7 +136,7 @@ xcrun --sdk iphoneos clang -arch arm64 -miphoneos-version-min="$MINIMUM_IOS_VERS
     -c M7C/Engine/wallpaper_zip.c -o "$OUT/wallpaper_zip.o"
 xcrun --sdk iphoneos clang -fobjc-arc -fmodules -fmodules-cache-path="$OUT/ModuleCache" -arch arm64 \
     -miphoneos-version-min="$MINIMUM_IOS_VERSION" \
-    -isysroot "$SDK" -Wall -Wextra -Werror -O2 ${WQ_EXTRA_CFLAGS:-} \
+    -isysroot "$SDK" -Wall -Wextra -Werror -Wno-error=deprecated-declarations -O2 ${WQ_EXTRA_CFLAGS:-} \
     -framework UIKit -framework Foundation -framework Security -framework UniformTypeIdentifiers -framework JavaScriptCore \
     -framework SwiftUI -framework Combine -framework CryptoKit -framework WebKit -framework Network -framework BackgroundTasks -framework SystemConfiguration \
     -framework ImageIO -framework CoreGraphics -framework CoreImage -framework AVFoundation -framework AVFAudio -framework CoreMedia -framework PhotosUI -framework QuickLook -I. \
