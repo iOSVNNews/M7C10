@@ -720,6 +720,7 @@ enum WorkspaceFileCommands {
             operands.append(arg)
         }
         guard operands.count >= 2 else { return L10n.pick(zh: "用法：mv [-f] [-n] <source...> <destination>", en: "Usage: mv [-f] [-n] <source...> <destination>") }
+        _ = force
         let rawDest = operands.last!
         let rawSources = Array(operands.dropLast())
         let fm = FileManager.default

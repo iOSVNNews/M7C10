@@ -5,6 +5,7 @@
 //
 
 import Foundation
+import UIKit
 import Darwin
 import Combine
 
@@ -347,10 +348,11 @@ final class TerminalSession: ObservableObject {
     private func formatLong(_ fullPath: String, name: String) -> String {
         var st = stat()
         guard lstat(fullPath, &st) == 0 else { return "? \(name)" }
-        let kind: Character = S_ISDIR(st.st_mode) ? "d" : (S_ISLNK(st.st_mode) ? "l" : "-")
+        let modeType = st.st_mode & S_IFMT
+        let kind: Character = modeType == S_IFDIR ? "d" : (modeType == S_IFLNK ? "l" : "-")
         let perm = String(format: "%03o", st.st_mode & 0o777)
         let size = String(format: "%8lld", st.st_size)
-        if S_ISLNK(st.st_mode), let dest = try? FileManager.default.destinationOfSymbolicLink(atPath: fullPath) {
+        if modeType == S_IFLNK, let dest = try? FileManager.default.destinationOfSymbolicLink(atPath: fullPath) {
             return "\(kind)\(perm) \(size) \(name) -> \(dest)"
         }
         return "\(kind)\(perm) \(size) \(name)"
@@ -447,7 +449,7 @@ final class TerminalSession: ObservableObject {
             while let rel = en.nextObject() as? String {
                 let p = (root as NSString).appendingPathComponent(rel)
                 var st = stat()
-                if lstat(p, &st) == 0 && S_ISREG(st.st_mode) { total += Int64(st.st_size) }
+                if lstat(p, &st) == 0 && (st.st_mode & S_IFMT) == S_IFREG { total += Int64(st.st_size) }
             }
         } else {
             var st = stat()

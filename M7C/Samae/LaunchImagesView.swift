@@ -104,11 +104,13 @@ struct LaunchImagesDetailView: View {
                         .themedCard()
                 }
             } else {
-                Section(L("Snapshots")) {
+                Section {
                     ForEach(slots) { slot in
                         slotRow(slot)
                             .themedCard()
                     }
+                } header: {
+                    Text(L("Snapshots"))
                 } footer: {
                     Text(L("Tap a snapshot to replace it with a photo. The original is kept."))
                 }
