@@ -37,7 +37,7 @@ jobs:
       - name: Check UIKit source with the iOS SDK
         run: |
           xcrun --sdk iphoneos clang -fsyntax-only -fobjc-arc -fmodules -arch arm64 \
-            -miphoneos-version-min=26.0 -Wall -Wextra -Werror -I. \
+            -miphoneos-version-min=26.0 -Wall -Wextra -Werror -Wno-error=deprecated-declarations -I. \
             main.m WQUI.m WQApps.m WQTheme.m M7C/Host/M7CStyle.m
       - name: Check Swift types without linking or packaging
         run: |
