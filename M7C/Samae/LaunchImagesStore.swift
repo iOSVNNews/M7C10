@@ -121,7 +121,7 @@ enum LaunchImagesStore {
     }
 
     private static func imageDimensions(atPath path: String) -> (Int, Int)? {
-        guard let bytes = try? Hotd0g.readOptional(path) else { return nil }
+        guard let data = try? Hotd0g.readOptional(path), let bytes = data else { return nil }
         guard let src = CGImageSourceCreateWithData(bytes as CFData, nil),
               let props = CGImageSourceCopyPropertiesAtIndex(src, 0, nil) as? [CFString: Any],
               let w = props[kCGImagePropertyPixelWidth] as? Int,
@@ -131,7 +131,7 @@ enum LaunchImagesStore {
 
     /// Reads the raw bytes of a snapshot slot for preview.
     static func previewImage(for slot: LaunchImageSlot) -> UIImage? {
-        guard let bytes = try? Hotd0g.readOptional(slot.path) else { return nil }
+        guard let data = try? Hotd0g.readOptional(slot.path), let bytes = data else { return nil }
         return UIImage(data: bytes)
     }
 

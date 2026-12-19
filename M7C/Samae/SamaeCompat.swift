@@ -187,15 +187,6 @@ enum Hotd0g {
     static var carrierHasFpid: Bool { true }
     static var hasCarrier: Bool { true }
 
-    /// Samae diagnostics: M7C10 reaches files through its own access backend.
-    static func signingSummary() -> String { "M7C10 · " + m7c_access_backend_name() }
-
-    /// Samae asks for a carrier connection; M7C10's backend needs none.
-    @discardableResult static func connect() -> Bool { true }
-
-    /// Samae probes for a carrier app first; nothing to discover in M7C10.
-    static func autoDiscoverCarrier() {}
-
     static func grant(_ path: String) throws {
         try lock.withLock {
             let trimmed = path.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -367,16 +358,19 @@ enum AppCatalog {
     static func containerPath(for bundleID: String) -> String? {
         m7c_app_data_container(bundleID)
     }
-
-    /// Display name of an installed app, or nil when it is not installed.
-    static func name(for bundleID: String) -> String? {
-        entries().first { $0.bundleID == bundleID }.map { $0.name }
-    }
 }
 
 // MARK: - MobileGestalt & MCM Compat (for OTAStore / OTATool)
 
-// MGCompat lives in MobileGestalt.swift (build-gated for 27.3 beta 1).
+enum MGCompat {
+    static var isSupported: Bool {
+        let v = ProcessInfo.processInfo.operatingSystemVersion
+        if v.majorVersion == 26 { return true }
+        if v.majorVersion == 27 && v.minorVersion < 3 { return true }
+        if v.majorVersion == 27 && v.minorVersion == 3 && v.patchVersion == 0 { return true }
+        return false
+    }
+}
 
 enum MCMExploit {
     static let defaultTarget = "/private/var/containers/Shared/SystemGroup/systemgroup.com.apple.mobilegestaltcache/Library/Caches"
@@ -460,54 +454,5 @@ enum PosterStore {
         if fm.fileExists(atPath: url.path) { return }
         _ = m7c_grant(url.deletingLastPathComponent().path)
         try fm.createDirectory(at: url, withIntermediateDirectories: true)
-    }
-}
-
-
-// MARK: - Skins (icon image helpers for the Icon Theme tools)
-
-enum Skins {
-    /// PNG of `image` drawn to fill `size` (aspect fill, centred), at scale 1.
-    static func png(from image: UIImage, size: CGSize) -> Data? {
-        guard image.size.width > 0, image.size.height > 0, size.width > 0, size.height > 0 else { return nil }
-        let base = max(size.width / image.size.width, size.height / image.size.height)
-        let w = image.size.width * base, h = image.size.height * base
-        let rect = CGRect(x: (size.width - w) / 2, y: (size.height - h) / 2, width: w, height: h)
-        return render(size: size) { image.draw(in: rect) }
-    }
-
-    /// Bakes orientation and caps the longest side at `maxDimension` points.
-    static func normalize(_ image: UIImage, maxDimension: CGFloat) -> UIImage {
-        let longest = max(image.size.width, image.size.height)
-        let scale = longest > maxDimension && longest > 0 ? maxDimension / longest : 1
-        let size = CGSize(width: (image.size.width * scale).rounded(), height: (image.size.height * scale).rounded())
-        guard size.width > 0, size.height > 0 else { return image }
-        let format = UIGraphicsImageRendererFormat()
-        format.scale = 1
-        return UIGraphicsImageRenderer(size: size, format: format).image { _ in
-            image.draw(in: CGRect(origin: .zero, size: size))
-        }
-    }
-
-    /// PNG of what the crop viewport shows: the image aspect-fills the
-    /// viewport, times `zoom`, moved by `offset` (viewport points).
-    static func cropAndRender(_ image: UIImage, zoom: CGFloat, offset: CGSize,
-                              viewportSize: CGSize, outputSize: CGSize) -> Data? {
-        guard image.size.width > 0, image.size.height > 0,
-              viewportSize.width > 0, viewportSize.height > 0 else { return nil }
-        let base = max(viewportSize.width / image.size.width, viewportSize.height / image.size.height)
-        let w = image.size.width * base * zoom, h = image.size.height * base * zoom
-        let sx = outputSize.width / viewportSize.width, sy = outputSize.height / viewportSize.height
-        let rect = CGRect(x: ((viewportSize.width - w) / 2 + offset.width) * sx,
-                          y: ((viewportSize.height - h) / 2 + offset.height) * sy,
-                          width: w * sx, height: h * sy)
-        return render(size: outputSize) { image.draw(in: rect) }
-    }
-
-    private static func render(size: CGSize, _ draw: () -> Void) -> Data? {
-        let format = UIGraphicsImageRendererFormat()
-        format.scale = 1
-        format.opaque = false
-        return UIGraphicsImageRenderer(size: size, format: format).pngData { _ in draw() }
     }
 }

@@ -7,12 +7,6 @@
 import Foundation
 import Darwin
 import Combine
-import UIKit
-
-// Darwin's S_ISxxx macros are not imported into Swift.
-private func S_ISDIR(_ m: mode_t) -> Bool { m & S_IFMT == S_IFDIR }
-private func S_ISLNK(_ m: mode_t) -> Bool { m & S_IFMT == S_IFLNK }
-private func S_ISREG(_ m: mode_t) -> Bool { m & S_IFMT == S_IFREG }
 
 enum EngineLog {
     static let shared = EngineLogImpl()
