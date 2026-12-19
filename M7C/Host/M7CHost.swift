@@ -153,6 +153,20 @@ public final class M7CHost: NSObject {
     }
 
     @MainActor
+    @objc public static func terminalController() -> UIViewController {
+        host { close in
+            M7CTerminalHostView(onClose: close, onOpenLogs: { m7c_open_log() })
+        }
+    }
+
+    @MainActor
+    @objc public static func processesController() -> UIViewController {
+        host { close in
+            ProcessMonitorView(embedded: false, onClose: close)
+        }
+    }
+
+    @MainActor
     @objc public static func registerPairingBackgroundTask() {
         M7CPairingController.shared.registerBackgroundTask()
     }

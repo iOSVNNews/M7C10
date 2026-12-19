@@ -9021,6 +9021,8 @@ static void wq_present_go_to_path(UIViewController *host, void (^openFolder)(NSS
         @[@"m7c.tool.pairing", @"qrcode.viewfinder", @"mint", @"m7c.tool.pairing_meta"],
         @[@"m7c.tool.carcanvas", @"car.fill", @"orange", @"m7c.tool.carcanvas_meta"],
         @[@"m7c.tool.toolbox", @"wrench.and.screwdriver.fill", @"sky", @"m7c.tool.toolbox_meta"],
+        @[@"m7c.tool.terminal", @"terminal.fill", @"mint", @"m7c.tool.terminal_meta"],
+        @[@"m7c.tool.processes", @"waveform.path.ecg", @"indigo", @"m7c.tool.processes_meta"],
     ];
     for (NSUInteger i = 0; i < tools.count; i++) {
         NSArray *t = tools[i];
@@ -9524,6 +9526,8 @@ static void wq_present_go_to_path(UIViewController *host, void (^openFolder)(NSS
         case 9: m7c_present(self, [M7CHost pairingController]); break;
         case 10: m7c_present(self, [M7CHost carplayController]); break;
         case 11: m7c_present(self, [M7CHost toolboxController]); break;
+        case 12: m7c_present(self, [M7CHost terminalController]); break;
+        case 13: m7c_present(self, [M7CHost processesController]); break;
         default: break;
     }
 }
@@ -10702,7 +10706,7 @@ static void wq_setup_hotdog_carrier(UIViewController *host, UIView *source, void
     // System Groups is the extra last row, on iOS 27 only.
     if (section == 3) return wq_worse_query_supported_os() ? 3 : 2;   // Access Route, hotd0g Local Setup, Reset Access Cache (worse_query only)
     if (section == 2) return 12;   // row 7: Sharing Password, row 8: Show Folder Sizes, row 9: App Store Icons, rows 10 and 11: Shortcuts read and change
-    return section == 0 ? (NSInteger)_locations.count + (wq_system_areas_offered() ? 1 : 0) : 20;   // row 10: Release Notes; rows 11-19: M7C10
+    return section == 0 ? (NSInteger)_locations.count + (wq_system_areas_offered() ? 1 : 0) : 22;   // row 10: Release Notes; rows 11-21: M7C10
 }
 
 - (NSString *)tableView:(UITableView *)tableView titleForHeaderInSection:(NSInteger)section
@@ -10846,6 +10850,8 @@ static void wq_setup_hotdog_carrier(UIViewController *host, UIView *source, void
                            @[@"m7c.tool.pairing", @"qrcode.viewfinder"],
                            @[@"m7c.tool.carcanvas", @"car.fill"],
                            @[@"m7c.tool.toolbox", @"wrench.and.screwdriver.fill"],
+                           @[@"m7c.tool.terminal", @"terminal.fill"],
+                           @[@"m7c.tool.processes", @"waveform.path.ecg"],
                            @[@"m7c.about.title", @"info.circle"]];
         c.text = m7c_tool_title(tools[(NSUInteger)indexPath.row][0]);
         c.image = [UIImage systemImageNamed:tools[(NSUInteger)indexPath.row][1]];
@@ -10941,6 +10947,12 @@ static void wq_setup_hotdog_carrier(UIViewController *host, UIView *source, void
         m7c_present(self, [M7CHost toolboxController]);
         return;
     } else if (indexPath.row == 19) {
+        m7c_present(self, [M7CHost terminalController]);
+        return;
+    } else if (indexPath.row == 20) {
+        m7c_present(self, [M7CHost processesController]);
+        return;
+    } else if (indexPath.row == 21) {
         m7c_present(self, [M7CHost aboutController]);
         return;
     } else {

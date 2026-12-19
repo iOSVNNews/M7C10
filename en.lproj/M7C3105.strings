@@ -645,3 +645,12 @@
 "TOKEN_IMPORTED" = "Token imported and activated.";
 "TOKEN_INVALID" = "Invalid or expired sandbox token.";
 "TOKEN_CLEARED" = "Imported tokens cleared.";
+"m7c.tool.terminal" = "Terminal";
+"m7c.tool.terminal_meta" = "Jailed Shell · POSIX";
+"m7c.tool.processes" = "Processes";
+"m7c.tool.processes_meta" = "Live Telemetry · PIDs";
+"System Telemetry" = "System Telemetry";
+"Processes" = "Processes";
+"Sampling running processes…" = "Sampling running processes…";
+"Search process name, PID or path" = "Search process name, PID or path";
+"Sampling process metrics…" = "Sampling process metrics…";

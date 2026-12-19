@@ -108,6 +108,13 @@ struct SamaeToolboxView: View {
                         toolRow("hourglass.badge.xmark", .orange, L("System Actions"),
                                 L("Screen Time Agent & watchOS pairing"))
                     }
+
+                    NavigationLink {
+                        ProcessMonitorView(embedded: true)
+                    } label: {
+                        toolRow("waveform.path.ecg", .indigo, L("m7c.tool.processes"),
+                                L("m7c.tool.processes_meta"))
+                    }
                 } header: {
                     Text(L("System & Preferences"))
                 }

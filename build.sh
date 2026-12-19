@@ -128,7 +128,7 @@ M7C_OBJECT="$OUT/M7C3105.o"
 xcrun --sdk iphoneos swiftc -target "$SWIFT_TARGET" -sdk "$SDK" -module-name M7C3105 -parse-as-library -O -wmo \
     -swift-version 5 -module-cache-path "$OUT/ModuleCache" -import-objc-header M7C/M7C-Bridging.h \
     -emit-const-values-path "$OUT/M7C3105.swiftconstvalues" \
-    -c M7C/Engine/*.swift M7C/UI/*.swift M7C/Host/*.swift M7C/Samae/*.swift M7C/CarCanvas/*.swift -o "$M7C_OBJECT"
+    -c M7C/Engine/*.swift M7C/UI/*.swift M7C/Host/*.swift M7C/Samae/*.swift M7C/CarCanvas/*.swift M7C/Terminal/*.swift -o "$M7C_OBJECT"
 [[ -f "$M7C_OBJECT" ]] || fail "swiftc wrote no M7C3105 object"
 # 3105's ZIP entry extractor (C, zlib), built on its own: it is not held to
 # WQ Files' -Werror.
@@ -140,7 +140,7 @@ xcrun --sdk iphoneos clang -fobjc-arc -fmodules -fmodules-cache-path="$OUT/Modul
     -framework UIKit -framework Foundation -framework Security -framework UniformTypeIdentifiers -framework JavaScriptCore \
     -framework SwiftUI -framework Combine -framework CryptoKit -framework WebKit -framework Network -framework BackgroundTasks -framework SystemConfiguration \
     -framework ImageIO -framework CoreGraphics -framework CoreImage -framework AVFoundation -framework AVFAudio -framework CoreMedia -framework PhotosUI -framework QuickLook -I. \
-    M7C/Host/M7CAccess.m M7C/Host/M7CAirliftBridge.m M7C/Host/M7CStyle.m M7C/Host/StatusBar.m M7C/Host/CCBitmapWriter.m "$M7C_OBJECT" "$OUT/wallpaper_zip.o" \
+    M7C/Host/M7CAccess.m M7C/Host/M7CAirliftBridge.m M7C/Host/M7CStyle.m M7C/Host/StatusBar.m M7C/Host/CCBitmapWriter.m M7C/Host/FastProcessList.m M7C/Host/ProcessMetricSampler.m M7C/Host/TraceCapture.m "$M7C_OBJECT" "$OUT/wallpaper_zip.o" \
     WQCore.m WQAccess.m WQMCMBridge.m WQHotdog.m WQScanTask.m WQLocalization.m WQLaunchServices.m WQUI.m WQSharing.m WQApps.m WQCache.m WQPlistEditor.m WQHexViewer.m WQSQLiteViewer.m WQSQLiteSave.m WQHealth.m WQTrash.m WQArchive.m WQSyntax.m WQMediaStream.m WQWebServer.m WQTheme.m WQInspector.m WQShortcuts.m WQCrash.m main.m "$SWIFT_OBJECT" \
     vendor/AirliftFFI/ios-arm64/libairlift_ffi.a \
     -L "$SDK/usr/lib/swift" -Xlinker -rpath -Xlinker /usr/lib/swift -Xlinker -export_dynamic -Xlinker -u -Xlinker _ALGetGrappaToken -lsqlite3 -lz -liconv -lresolv -o "$APP/WQFiles"

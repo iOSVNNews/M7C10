@@ -4,3 +4,6 @@
 #import "Host/M7CAirliftBridge.h"
 #import "Host/StatusBar.h"
 #import "Host/CCBitmapWriter.h"
+#import "Host/FastProcessList.h"
+#import "Host/ProcessMetricSampler.h"
+#import "Host/TraceCapture.h"

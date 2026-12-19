@@ -678,3 +678,12 @@
 "TOKEN_IMPORTED" = "Token imported and activated.";
 "TOKEN_INVALID" = "Invalid or expired sandbox token.";
 "TOKEN_CLEARED" = "Imported tokens cleared.";
+"m7c.tool.terminal" = "Terminal";
+"m7c.tool.terminal_meta" = "Shell · Lệnh hệ thống";
+"m7c.tool.processes" = "Tiến trình";
+"m7c.tool.processes_meta" = "CPU · RAM · PID trực tiếp";
+"System Telemetry" = "Thông số hệ thống";
+"Processes" = "Tiến trình đang chạy";
+"Sampling running processes…" = "Đang lấy danh sách tiến trình…";
+"Search process name, PID or path" = "Tìm theo tên, PID hoặc đường dẫn";
+"Sampling process metrics…" = "Đang đo thông số tiến trình…";

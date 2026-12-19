@@ -1680,3 +1680,12 @@
 "TOKEN_IMPORTED" = "Token 已导入并激活。";
 "TOKEN_INVALID" = "Token 无效或已过期。";
 "TOKEN_CLEARED" = "已清除导入的 Token。";
+"m7c.tool.terminal" = "终端 (Shell)";
+"m7c.tool.terminal_meta" = "交互命令 · POSIX 文件工具";
+"m7c.tool.processes" = "进程监控";
+"m7c.tool.processes_meta" = "实时 CPU · 内存 · 进程列表";
+"System Telemetry" = "系统遥测";
+"Processes" = "运行中的进程";
+"Sampling running processes…" = "正在采集进程列表…";
+"Search process name, PID or path" = "搜索进程名称、PID 或路径";
+"Sampling process metrics…" = "正在采集进程指标…";

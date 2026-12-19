@@ -28,6 +28,10 @@ NS_ASSUME_NONNULL_BEGIN
 + (UIViewController *)toolboxController;
 // CarCanvas CarPlay wallpaper replacement, lock protection, crop and backups.
 + (UIViewController *)carplayController;
+// Jailed interactive terminal with UNIX & sandbox-escaped file commands.
++ (UIViewController *)terminalController;
+// Live iOS process list and MetricMeasurement telemetry.
++ (UIViewController *)processesController;
 // Register the user-initiated continued-processing task during app launch.
 + (void)registerPairingBackgroundTask;
 // What M7C10 is made of, with credits.
