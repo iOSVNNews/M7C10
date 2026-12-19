@@ -64,7 +64,7 @@ struct ProcessMonitorView: View {
             }
             if let errorText {
                 Section {
-                    Text(errorText).foregroundStyle(.red).font(.footnote)
+                    Text(errorText).foregroundStyle(.secondary).font(.footnote)
                 }
             }
             Section("\(L("Processes")) (\(filtered.count))") {
@@ -151,14 +151,10 @@ struct ProcessMonitorView: View {
         defer { loading = false }
         errorText = nil
         async let agg = SystemProcessTools.aggregateMetrics()
-        do {
-            let loaded = try await SystemProcessTools.loadRows(forceTrace: forceTrace)
-            aggregateText = await agg
-            rows = loaded
-        } catch {
-            aggregateText = await agg
-            errorText = error.localizedDescription
-        }
+        let snapshot = await SystemProcessTools.loadSnapshot(forceTrace: forceTrace)
+        aggregateText = await agg
+        rows = snapshot.rows
+        errorText = snapshot.notice
     }
 
     private func loadMetrics(pid: Int32) async {

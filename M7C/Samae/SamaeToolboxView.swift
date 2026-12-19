@@ -29,20 +29,6 @@ struct SamaeToolboxView: View {
                     }
 
                     NavigationLink {
-                        CarCanvasRootView(embedded: true)
-                    } label: {
-                        toolRow("car.fill", .orange, L("CarCanvas (CarPlay)"),
-                                L("CarPlay wallpaper replacement, lock & backups"))
-                    }
-
-                    NavigationLink {
-                        LockScreenTool { app.respring() }
-                    } label: {
-                        toolRow("lock.fill", .indigo, L("Passcode Theme"),
-                                L("Custom keypad artwork (.passthm / .zip)"))
-                    }
-
-                    NavigationLink {
                         VideoWallpaperTool()
                     } label: {
                         toolRow("film.fill", .purple, L("Video Wallpaper"),
@@ -107,13 +93,6 @@ struct SamaeToolboxView: View {
                     } label: {
                         toolRow("hourglass.badge.xmark", .orange, L("System Actions"),
                                 L("Screen Time Agent & watchOS pairing"))
-                    }
-
-                    NavigationLink {
-                        ProcessMonitorView(embedded: true)
-                    } label: {
-                        toolRow("waveform.path.ecg", .indigo, L("m7c.tool.processes"),
-                                L("m7c.tool.processes_meta"))
                     }
                 } header: {
                     Text(L("System & Preferences"))

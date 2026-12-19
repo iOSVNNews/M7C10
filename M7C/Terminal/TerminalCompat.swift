@@ -21,8 +21,11 @@ final class EngineLogImpl {
 
 enum L10n {
     static func t(_ key: String) -> String { m7c_localized(key) }
-    static func pick(zh: String, en: String) -> String {
-        m7c_language_code().hasPrefix("zh") ? zh : en
+    static func pick(zh: String, en: String, vi: String? = nil) -> String {
+        let code = m7c_language_code()
+        if code.hasPrefix("zh") { return zh }
+        if code.hasPrefix("vi") { return vi ?? en }
+        return en
     }
 }
 
