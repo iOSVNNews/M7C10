@@ -96,10 +96,12 @@ struct AppSoundsDetailView: View {
                     .foregroundStyle(.secondary)
                     .themedCard()
             } else {
-                Section(L("Audio files")) {
+                Section {
                     ForEach(files) { file in
                         fileRow(file).themedCard()
                     }
+                } header: {
+                    Text(L("Audio files"))
                 } footer: {
                     Text(L("Supported formats: caf, aif, m4a, m4r, wav, mp3, aac."))
                 }
@@ -196,7 +198,7 @@ struct AppSoundsDetailView: View {
 
     private func togglePlay(_ file: AppSoundFile) {
         if player.playingPath == file.path { player.stop(); return }
-        guard let data = try? Hotd0g.readOptional(file.path), let bytes = data else { return }
+        guard let bytes = try? Hotd0g.readOptional(file.path) else { return }
         player.toggle(path: file.path, data: bytes)
     }
 
