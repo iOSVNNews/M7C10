@@ -17,7 +17,11 @@ static NSString *ProcessName(struct peak_proc_bsdinfo *info, const char *path, p
 }
 
 NSArray<NSDictionary<NSString *, id> *> *FastProcessList(void) {
+    // A NULL buffer asks only for the count; the SDK header marks it nonnull.
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wnonnull"
     int estimated = proc_listallpids(NULL, 0);
+#pragma clang diagnostic pop
     if (estimated <= 0) return @[];
 
     int capacity = estimated + 128;

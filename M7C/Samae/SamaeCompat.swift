@@ -187,6 +187,20 @@ enum Hotd0g {
     static var carrierHasFpid: Bool { true }
     static var hasCarrier: Bool { true }
 
+    static func signingSummary() -> String {
+        m7c_access_backend_name()
+    }
+
+    @discardableResult
+    static func connect() -> Bool {
+        m7c_grant("/private/var/mobile/Library")
+    }
+
+    @discardableResult
+    static func autoDiscoverCarrier() -> Bool {
+        true
+    }
+
     static func grant(_ path: String) throws {
         try lock.withLock {
             let trimmed = path.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -358,19 +372,13 @@ enum AppCatalog {
     static func containerPath(for bundleID: String) -> String? {
         m7c_app_data_container(bundleID)
     }
-}
 
-// MARK: - MobileGestalt & MCM Compat (for OTAStore / OTATool)
-
-enum MGCompat {
-    static var isSupported: Bool {
-        let v = ProcessInfo.processInfo.operatingSystemVersion
-        if v.majorVersion == 26 { return true }
-        if v.majorVersion == 27 && v.minorVersion < 3 { return true }
-        if v.majorVersion == 27 && v.minorVersion == 3 && v.patchVersion == 0 { return true }
-        return false
+    static func name(for bundleID: String) -> String? {
+        nameByBundleID()[bundleID]
     }
 }
+
+// MARK: - MCM Compat (for OTAStore / MobileGestaltStore)
 
 enum MCMExploit {
     static let defaultTarget = "/private/var/containers/Shared/SystemGroup/systemgroup.com.apple.mobilegestaltcache/Library/Caches"

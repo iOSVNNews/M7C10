@@ -57,7 +57,7 @@ struct peak_proc_taskinfo {
     int32_t pti_priority;
 };
 
-extern int proc_listallpids(void *buffer, int buffersize);
+extern int proc_listallpids(void * _Nullable buffer, int buffersize);
 extern int proc_pidinfo(int pid, int flavor, uint64_t arg, void *buffer, int buffersize);
 extern int proc_pidpath(int pid, void *buffer, uint32_t buffersize);
 
