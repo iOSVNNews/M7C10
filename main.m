@@ -7733,30 +7733,6 @@ static NSAttributedString *WQPrismButtonTitle(NSString *title)
         attributes:@{NSFontAttributeName: [UIFont systemFontOfSize:12.0 weight:UIFontWeightSemibold]}];
 }
 
-// Who found the two ways in. Names and handles, so the line reads the same in
-// every language.
-static NSString *wq_credit_line(void)
-{
-    return WQLocalized(@"Sandbox escapes: worse_query by @forcequitOS and hotd0g by @lost_fnm");
-}
-
-// The credit under the start screens: two people now, so tapping it offers both.
-static UIButton *wq_credit_button(UIButtonConfiguration *configuration)
-{
-    UIButton *button = [UIButton buttonWithConfiguration:configuration primaryAction:nil];
-    UIAction *(^link)(NSString *, NSString *) = ^UIAction *(NSString *title, NSString *handle) {
-        return [UIAction actionWithTitle:title image:[UIImage systemImageNamed:@"at"] identifier:nil handler:^(UIAction *__unused a) {
-            NSURL *url = [NSURL URLWithString:[@"https://x.com/" stringByAppendingString:handle]];
-            [UIApplication.sharedApplication openURL:url options:@{} completionHandler:nil];
-        }];
-    };
-    button.menu = [UIMenu menuWithChildren:@[link(@"worse_query: @forcequitOS", @"forcequitOS"),
-                                             link(@"hotd0g: @lost_fnm", @"lost_fnm")]];
-    button.showsMenuAsPrimaryAction = YES;
-    button.titleLabel.numberOfLines = 0;
-    return button;
-}
-
 static UIView *WQPrismSectionHeaderView(NSString *title, NSString *detail)
 {
     UILabel *label = [UILabel new];
@@ -7836,77 +7812,11 @@ static void wq_check_for_update(void (^show)(NSString *version))
     [session finishTasksAndInvalidate];   // or the session lives until the app quits
 }
 
-// The update banner's tap. WQFiles-trollstore.tipa is the only build signed
-// as WQFILES000.cz.kolbi.wqfiles (entitlements-trollstore.plist), so that
-// identity says this install came from the .tipa; TrollStore's own marker
-// next to the app can't be checked, because iOS keeps the folder around the
-// app's bundle closed. With full TrollStore on the device the release's
-// .tipa goes straight to its apple-magnifier://install link (TrollStore
-// 1.3+ took over that system scheme so apps can't detect it by its own); with TrollStore Lite, or
-// neither known, it is downloaded to open in the installer. Every other
-// install goes to the release page: SideStore and AltStore users who added
-// the source see the update there.
-typedef struct __SecTask *WQUpdateTaskRef;
-extern WQUpdateTaskRef SecTaskCreateFromSelf(CFAllocatorRef allocator);
-extern CFTypeRef SecTaskCopyValueForEntitlement(WQUpdateTaskRef task, CFStringRef entitlement, CFErrorRef *error);
-
-static NSString *wq_own_application_identifier(void)
+static void wq_open_update(UIViewController *__unused host, UIView *__unused source, NSString *__unused version)
 {
-    WQUpdateTaskRef task = SecTaskCreateFromSelf(kCFAllocatorDefault);
-    if (!task) return nil;
-    CFTypeRef value = SecTaskCopyValueForEntitlement(task, CFSTR("application-identifier"), NULL);
-    CFRelease(task);
-    if (!value) return nil;
-    NSString *appID = CFGetTypeID(value) == CFStringGetTypeID() ? [(__bridge NSString *)value copy] : nil;
-    CFRelease(value);
-    return appID;
-}
-
-static void wq_open_update(UIViewController *host, UIView *source, NSString *version)
-{
-    NSURL *page = [NSURL URLWithString:@"https://github.com/iOSVNNews/m7c10/releases/latest"];
-    NSString *appID = wq_own_application_identifier();
-    BOOL tipa = [appID hasPrefix:@"WQFILES000."];
-    NSCharacterSet *allowed = [NSCharacterSet characterSetWithCharactersInString:@"0123456789."];
-    BOOL plainVersion = version.length && [version stringByTrimmingCharactersInSet:allowed].length == 0;
-    if (!tipa || !plainVersion) {
-        wq_log(@"update: opening the release page (%@)", tipa ? @"unexpected version" : [NSString stringWithFormat:@"signed as %@", appID ?: @"(no application-identifier)"]);
-        [UIApplication.sharedApplication openURL:page options:@{} completionHandler:nil];
-        return;
-    }
-    NSURL *tipaURL = [NSURL URLWithString:[NSString stringWithFormat:
-        @"https://github.com/kolbicz/WQFiles/releases/download/v%@/WQFiles-trollstore.tipa", version]];
-    BOOL trollStore = wq_bundle_path_for_id(@"com.opa334.TrollStore") != nil;
-    BOOL lite = wq_bundle_path_for_id(@"com.opa334.TrollStoreLite") != nil;
-    if (!trollStore || lite) {
-        wq_log(@"update: .tipa install, %@; downloading %@", lite ? @"TrollStore Lite installed" : @"TrollStore not found", tipaURL.lastPathComponent);
-        [UIApplication.sharedApplication openURL:tipaURL options:@{} completionHandler:nil];
-        return;
-    }
-    // The link only reaches TrollStore while its URL Scheme setting is on;
-    // off, iOS opens Magnifier and reports success, and a sandboxed app
-    // can't read which app holds the scheme. So the user picks.
-    NSURLComponents *install = [NSURLComponents componentsWithString:@"apple-magnifier://install"];
-    install.queryItems = @[[NSURLQueryItem queryItemWithName:@"url" value:tipaURL.absoluteString]];
-    UIAlertController *sheet = wq_alert_controller(WQVerbatim(WQLocalizedFormat(@"Update to WQ Files %@", version)),
-        @"Install with TrollStore needs URL Scheme turned on in TrollStore's settings; otherwise iOS opens the Magnifier app. Download in Browser saves the .tipa to open in TrollStore.",
-        UIAlertControllerStyleActionSheet);
-    [sheet addAction:wq_alert_action(@"Install with TrollStore", UIAlertActionStyleDefault, ^(UIAlertAction *__unused a) {
-        wq_log(@"update: .tipa install with TrollStore; asking it to install %@ %@", version, tipaURL.lastPathComponent);
-        [UIApplication.sharedApplication openURL:install.URL options:@{} completionHandler:^(BOOL success) {
-            if (success) return;
-            wq_log(@"update: TrollStore didn't take the install link; downloading %@", tipaURL.lastPathComponent);
-            [UIApplication.sharedApplication openURL:tipaURL options:@{} completionHandler:nil];
-        }];
-    })];
-    [sheet addAction:wq_alert_action(@"Download in Browser", UIAlertActionStyleDefault, ^(UIAlertAction *__unused a) {
-        wq_log(@"update: .tipa install with TrollStore; downloading %@ in the browser", tipaURL.lastPathComponent);
-        [UIApplication.sharedApplication openURL:tipaURL options:@{} completionHandler:nil];
-    })];
-    [sheet addAction:wq_alert_action(@"Cancel", UIAlertActionStyleCancel, nil)];
-    sheet.popoverPresentationController.sourceView = source ?: host.view;
-    sheet.popoverPresentationController.sourceRect = (source ?: host.view).bounds;
-    [host presentViewController:sheet animated:YES completion:nil];
+    NSURL *page = [NSURL URLWithString:@"https://github.com/iOSVNNews/M7C10/releases/latest"];
+    wq_log(@"update: opening the release page");
+    [UIApplication.sharedApplication openURL:page options:@{} completionHandler:nil];
 }
 
 // Shared by both start screens (new design in a tab bar, classic without).
@@ -9173,47 +9083,14 @@ static void wq_present_go_to_path(UIViewController *host, void (^openFolder)(NSS
 {
     UILabel *version = [UILabel new];
     version.text = wq_app_version_line();
-    // One step above the credits and the empty Favorites hint (Footnote).
+    // Keep the footer clean with only M7C10's version line (external repo links stay in About -> Credits).
     version.font = [[UIFontMetrics metricsForTextStyle:UIFontTextStyleSubheadline]
         scaledFontForFont:[UIFont monospacedSystemFontOfSize:15 weight:UIFontWeightRegular]];
     version.adjustsFontForContentSizeCategory = YES;
     version.textColor = UIColor.tertiaryLabelColor;
     version.textAlignment = NSTextAlignmentCenter;
 
-    UIButtonConfiguration *linkCfg = [UIButtonConfiguration plainButtonConfiguration];
-    linkCfg.title = @"GitHub";
-    linkCfg.image = [UIImage systemImageNamed:@"chevron.left.forwardslash.chevron.right"];
-    linkCfg.imagePadding = 4;
-    linkCfg.buttonSize = UIButtonConfigurationSizeSmall;
-    linkCfg.baseForegroundColor = UIColor.secondaryLabelColor;
-    UIButton *github = [UIButton buttonWithConfiguration:linkCfg primaryAction:[UIAction actionWithHandler:^(UIAction *__unused a) {
-        [UIApplication.sharedApplication openURL:[NSURL URLWithString:@"https://github.com/kolbicz"] options:@{} completionHandler:nil];
-    }]];
-
-    UIButtonConfiguration *xcfg = [UIButtonConfiguration plainButtonConfiguration];
-    xcfg.title = @"@_kolbicz";
-    xcfg.image = [UIImage systemImageNamed:@"at"];
-    xcfg.imagePadding = 4;
-    xcfg.buttonSize = UIButtonConfigurationSizeSmall;
-    xcfg.baseForegroundColor = UIColor.secondaryLabelColor;
-    UIButton *x = [UIButton buttonWithConfiguration:xcfg primaryAction:[UIAction actionWithHandler:^(UIAction *__unused a) {
-        [UIApplication.sharedApplication openURL:[NSURL URLWithString:@"https://x.com/_kolbicz"] options:@{} completionHandler:nil];
-    }]];
-
-    UIStackView *links = [[UIStackView alloc] initWithArrangedSubviews:@[github, x]];
-    links.axis = UILayoutConstraintAxisHorizontal;
-    links.spacing = 12;
-    links.alignment = UIStackViewAlignmentCenter;
-
-    UIButtonConfiguration *creditCfg = [UIButtonConfiguration plainButtonConfiguration];
-    creditCfg.attributedTitle = [[NSAttributedString alloc] initWithString:wq_credit_line()
-        attributes:@{NSFontAttributeName: [UIFont preferredFontForTextStyle:UIFontTextStyleFootnote]}];
-    creditCfg.titleAlignment = UIButtonConfigurationTitleAlignmentCenter;
-    creditCfg.buttonSize = UIButtonConfigurationSizeSmall;
-    creditCfg.baseForegroundColor = UIColor.tertiaryLabelColor;
-    UIButton *credit = wq_credit_button(creditCfg);
-
-    UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:@[version, links, credit]];
+    UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:@[version]];
     stack.axis = UILayoutConstraintAxisVertical;
     stack.alignment = UIStackViewAlignmentCenter;
     stack.spacing = 7;
@@ -10652,50 +10529,19 @@ static void wq_setup_hotdog_carrier(UIViewController *host, UIView *source, void
     return wq_start_screen_show_warnings(self, checks, then);
 }
 
-// "by kolbicz" with GitHub and X links, under the last section.
+// App version footer under the last section (external credits remain in About).
 - (UIView *)authorFooter
 {
-    UIView *footer = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 320, 128)];
+    UIView *footer = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 320, 48)];
     UILabel *by = [UILabel new];
-    NSDictionary *info = NSBundle.mainBundle.infoDictionary;
-    by.text = WQLocalizedFormat(@"WQ Files %@ (%@) by kolbicz",
-               info[@"CFBundleShortVersionString"] ?: @"?", wq_app_build_tag());
+    by.text = wq_app_version_line();
     by.font = [UIFont preferredFontForTextStyle:UIFontTextStyleFootnote];
     by.textColor = UIColor.secondaryLabelColor;
-
-    UIButton *(^link)(NSString *, NSString *, NSString *) = ^UIButton *(NSString *title, NSString *symbol, NSString *url) {
-        UIButtonConfiguration *cfg = [UIButtonConfiguration tintedButtonConfiguration];
-        cfg.title = title;
-        cfg.image = [UIImage systemImageNamed:symbol];
-        cfg.imagePadding = 6;
-        cfg.cornerStyle = UIButtonConfigurationCornerStyleCapsule;
-        cfg.buttonSize = UIButtonConfigurationSizeSmall;
-        return [UIButton buttonWithConfiguration:cfg primaryAction:[UIAction actionWithHandler:^(UIAction *__unused a) {
-            [UIApplication.sharedApplication openURL:[NSURL URLWithString:url] options:@{} completionHandler:nil];
-        }]];
-    };
-    UIStackView *links = [[UIStackView alloc] initWithArrangedSubviews:@[
-        link(@"GitHub", @"chevron.left.forwardslash.chevron.right", @"https://github.com/kolbicz"),
-        link(@"@_kolbicz", @"at", @"https://x.com/_kolbicz"),
-    ]];
-    links.spacing = 12;
-
-    UIButtonConfiguration *creditCfg = [UIButtonConfiguration plainButtonConfiguration];
-    creditCfg.attributedTitle = [[NSAttributedString alloc] initWithString:wq_credit_line()
-        attributes:@{NSFontAttributeName: [UIFont preferredFontForTextStyle:UIFontTextStyleFootnote]}];
-    creditCfg.titleAlignment = UIButtonConfigurationTitleAlignmentCenter;
-    creditCfg.buttonSize = UIButtonConfigurationSizeSmall;
-    UIButton *credit = wq_credit_button(creditCfg);
-
-    UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:@[by, links, credit]];
-    stack.axis = UILayoutConstraintAxisVertical;
-    stack.alignment = UIStackViewAlignmentCenter;
-    stack.spacing = 8;
-    stack.translatesAutoresizingMaskIntoConstraints = NO;
-    [footer addSubview:stack];
+    by.translatesAutoresizingMaskIntoConstraints = NO;
+    [footer addSubview:by];
     [NSLayoutConstraint activateConstraints:@[
-        [stack.centerXAnchor constraintEqualToAnchor:footer.centerXAnchor],
-        [stack.topAnchor constraintEqualToAnchor:footer.topAnchor constant:8],
+        [by.centerXAnchor constraintEqualToAnchor:footer.centerXAnchor],
+        [by.topAnchor constraintEqualToAnchor:footer.topAnchor constant:12],
     ]];
     return footer;
 }
@@ -11213,18 +11059,10 @@ static BOOL wq_ios_supported(void)
     body.textAlignment = NSTextAlignmentCenter;
     body.numberOfLines = 0;
 
-    UIButtonConfiguration *config = [UIButtonConfiguration filledButtonConfiguration];
-    config.title = WQLocalized(@"Cyanide on GitHub");
-    config.cornerStyle = UIButtonConfigurationCornerStyleCapsule;
-    UIButton *cyanide = [UIButton buttonWithConfiguration:config primaryAction:[UIAction actionWithHandler:^(UIAction *__unused a) {
-        [UIApplication.sharedApplication openURL:[NSURL URLWithString:@"https://github.com/kolbicz/Cyanide"] options:@{} completionHandler:nil];
-    }]];
-
-    UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:@[icon, title, body, cyanide]];
+    UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:@[icon, title, body]];
     stack.axis = UILayoutConstraintAxisVertical;
     stack.alignment = UIStackViewAlignmentCenter;
     stack.spacing = 16;
-    [stack setCustomSpacing:28 afterView:body];
     stack.translatesAutoresizingMaskIntoConstraints = NO;
     [self.view addSubview:stack];
     UILayoutGuide *g = self.view.readableContentGuide;

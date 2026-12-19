@@ -1674,7 +1674,7 @@
 "TOKEN_SECTION_TITLE" = "沙盒 Token（blobswap）";
 "TOKEN_PASTE" = "从剪贴板粘贴并激活";
 "TOKEN_CLEAR" = "清除已导入的 Token";
-"TOKEN_FOOTER" = "粘贴从 YangJiiii/blobswap（hotd0g 激活助手）复制的沙盒 Token，让 CarCanvas 用任意 Bundle ID 运行，无需与证书里的精确 App ID 绑定。";
+"TOKEN_FOOTER" = "粘贴沙盒 Token，让壁纸工具可以用任意 Bundle ID 运行，无需与证书里的精确 App ID 绑定。";
 "TOKEN_ACTIVE" = "当前生效的 Token 路径";
 "TOKEN_CLIPBOARD_EMPTY" = "剪贴板为空。";
 "TOKEN_IMPORTED" = "Token 已导入并激活。";

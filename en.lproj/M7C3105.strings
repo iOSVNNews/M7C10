@@ -639,7 +639,7 @@
 "TOKEN_SECTION_TITLE" = "Sandbox Token (blobswap)";
 "TOKEN_PASTE" = "Paste Token from Clipboard";
 "TOKEN_CLEAR" = "Clear Imported Tokens";
-"TOKEN_FOOTER" = "Paste a sandbox token copied from YangJiiii/blobswap (the hotd0g activation helper) so CarCanvas runs with any Bundle ID without binding to the certificate’s exact App ID.";
+"TOKEN_FOOTER" = "Paste a sandbox token so CarPlay Wallpaper runs with any Bundle ID without binding to the certificate’s exact App ID.";
 "TOKEN_ACTIVE" = "Active Token Paths";
 "TOKEN_CLIPBOARD_EMPTY" = "Clipboard is empty.";
 "TOKEN_IMPORTED" = "Token imported and activated.";

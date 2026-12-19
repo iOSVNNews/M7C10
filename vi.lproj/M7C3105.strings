@@ -672,7 +672,7 @@
 "TOKEN_SECTION_TITLE" = "Sandbox Token (blobswap)";
 "TOKEN_PASTE" = "Paste Token from Clipboard";
 "TOKEN_CLEAR" = "Clear Imported Tokens";
-"TOKEN_FOOTER" = "Dán sandbox token lấy từ YangJiiii/blobswap (công cụ kích hoạt hotd0g) để CarCanvas chạy với mọi Bundle ID, không cần khớp App ID của chứng chỉ.";
+"TOKEN_FOOTER" = "Dán sandbox token để tính năng chạy với mọi Bundle ID, không cần khớp App ID của chứng chỉ.";
 "TOKEN_ACTIVE" = "Active Token Paths";
 "TOKEN_CLIPBOARD_EMPTY" = "Clipboard is empty.";
 "TOKEN_IMPORTED" = "Token imported and activated.";
