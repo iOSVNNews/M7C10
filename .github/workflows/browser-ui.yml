@@ -44,7 +44,7 @@ jobs:
           xcrun --sdk iphoneos swiftc -typecheck -target arm64-apple-ios26.0 \
             -sdk "$(xcrun --sdk iphoneos --show-sdk-path)" -module-name M7C3105 \
             -swift-version 5 -import-objc-header M7C/M7C-Bridging.h \
-            M7C/Engine/*.swift M7C/UI/*.swift M7C/Host/*.swift
+            M7C/Engine/*.swift M7C/UI/*.swift M7C/Host/*.swift M7C/Samae/*.swift M7C/CarCanvas/*.swift M7C/Terminal/*.swift
       - name: Check presentation and translations
         run: |
           python3 tests/browser_ui_regressions.py
