@@ -142,11 +142,11 @@ struct CarPlayBrowserView: View {
         .task { await store.load() }
         .refreshable { if !edits.isWorking && !isPreparingCrop { await store.load(forceRefresh: true) } }
         .photosPicker(isPresented: $showPhotoPicker, selection: $pickedItem, matching: .images)
-        .onChange(of: pickedItem) { item in
+        .onChange(of: pickedItem) { _, item in
             guard let item, let target = pickedTarget else { return }
             prepareCrop(item: item, target: target, channelOrder: settings.channelOrder)
         }
-        .onChange(of: showPhotoPicker) { presented in
+        .onChange(of: showPhotoPicker) { _, presented in
             if !presented {
                 if !isPreparingCrop && pickedItem == nil { pickedTarget = nil }
                 Task { await Task.yield(); presentPreparedCrop() }

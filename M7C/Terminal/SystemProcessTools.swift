@@ -145,7 +145,8 @@ enum SystemProcessTools {
     }
 
     private static func fastRows() -> [ProcessRow]? {
-        guard let raw = FastProcessList() as? [[String: Any]], !raw.isEmpty else {
+        let raw: [[String: Any]] = FastProcessList()
+        guard !raw.isEmpty else {
             return nil
         }
         return raw.compactMap { item in

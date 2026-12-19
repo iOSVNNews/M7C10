@@ -690,12 +690,6 @@ static NSString *WQCacheSelectionKey(WQCacheItem *item)
     }
 }
 
-- (void)traitCollectionDidChange:(UITraitCollection *)previous
-{
-    [super traitCollectionDidChange:previous];
-    if (previous && previous.horizontalSizeClass != self.traitCollection.horizontalSizeClass)
-        [self scanTaskChanged:nil];
-}
 
 - (void)viewWillAppear:(BOOL)animated
 {

@@ -1754,6 +1754,22 @@ static const CFTimeInterval kWQThumbnailVideoDeadline = 8;
 // couldn't be read at all (as opposed to read but not decoded), which can
 // pass, e.g. while hotd0g is still granting the folder. `gaveUp`: a video
 // frame took past the deadline; not a verdict on the file either.
+// Synchronous frame grab on top of the asynchronous API (copyCGImageAtTime:
+// is deprecated). The handler runs on an AVFoundation queue, never this one.
+static CGImageRef wq_copy_video_frame(AVAssetImageGenerator *generator, CMTime time) CF_RETURNS_RETAINED;
+static CGImageRef wq_copy_video_frame(AVAssetImageGenerator *generator, CMTime time)
+{
+    __block CGImageRef frame = NULL;
+    dispatch_semaphore_t done = dispatch_semaphore_create(0);
+    [generator generateCGImageAsynchronouslyForTime:time
+                                  completionHandler:^(CGImageRef image, CMTime __unused actual, NSError *__unused error) {
+        if (image) frame = CGImageRetain(image);
+        dispatch_semaphore_signal(done);
+    }];
+    dispatch_semaphore_wait(done, DISPATCH_TIME_FOREVER);
+    return frame;
+}
+
 static UIImage *wq_thumbnail_make(NSString *path, WQThumbnailKind kind, BOOL *readFailed, BOOL *gaveUp)
 {
     CGImageRef image = NULL;
@@ -1795,8 +1811,8 @@ static UIImage *wq_thumbnail_make(NSString *path, WQThumbnailKind kind, BOOL *re
         generator.maximumSize = CGSizeMake(kWQThumbnailPixels, kWQThumbnailPixels);
         generator.requestedTimeToleranceBefore = kCMTimePositiveInfinity;
         generator.requestedTimeToleranceAfter = kCMTimePositiveInfinity;
-        image = [generator copyCGImageAtTime:CMTimeMakeWithSeconds(1, 600) actualTime:NULL error:NULL];
-        if (!image && !late && !rangeFailed) image = [generator copyCGImageAtTime:kCMTimeZero actualTime:NULL error:NULL];
+        image = wq_copy_video_frame(generator, CMTimeMakeWithSeconds(1, 600));
+        if (!image && !late && !rangeFailed) image = wq_copy_video_frame(generator, kCMTimeZero);
         if (!image) { *readFailed = rangeFailed; *gaveUp = late; }
     }
     if (!image) return nil;
@@ -7286,12 +7302,6 @@ static NSArray<UIColor *> *WQPrismTone(NSString *tone)
     return self;
 }
 
-- (void)traitCollectionDidChange:(UITraitCollection *)previous
-{
-    [super traitCollectionDidChange:previous];
-    if (previous && (previous.userInterfaceStyle != self.traitCollection.userInterfaceStyle ||
-                     previous.displayScale != self.traitCollection.displayScale)) [self updateBorder];
-}
 
 - (void)updateBorder
 {
@@ -7424,11 +7434,6 @@ static BOOL gWQTallHome;
     NSString *_tone;
 }
 
-- (void)traitCollectionDidChange:(UITraitCollection *)previous
-{
-    [super traitCollectionDidChange:previous];
-    if (previous && previous.userInterfaceStyle != self.traitCollection.userInterfaceStyle) [self updateTint];
-}
 
 - (void)configureHorizontalCard:(NSString *)symbol compact:(BOOL)compact
 {
@@ -8157,7 +8162,7 @@ static NSArray<NSDictionary *> *wq_path_suggestions(NSString *dir, NSArray<NSStr
     self.title = WQLocalized(@"Go to Path");
     self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemCancel
                                                                                           target:self action:@selector(cancel)];
-    _openItem = [[UIBarButtonItem alloc] initWithTitle:WQLocalized(@"Open") style:UIBarButtonItemStyleDone
+    _openItem = [[UIBarButtonItem alloc] initWithTitle:WQLocalized(@"Open") style:UIBarButtonItemStyleProminent
                                                 target:self action:@selector(openTyped)];
     self.navigationItem.rightBarButtonItem = _openItem;
     // The keyboard covers the lists: dragging them puts it away.
@@ -8509,11 +8514,6 @@ static void wq_present_go_to_path(UIViewController *host, void (^openFolder)(NSS
     return self;
 }
 
-- (void)traitCollectionDidChange:(UITraitCollection *)previous
-{
-    [super traitCollectionDidChange:previous];
-    if (previous && previous.userInterfaceStyle != self.traitCollection.userInterfaceStyle) [self updateEdge];
-}
 
 - (void)updateEdge
 {
@@ -8572,6 +8572,7 @@ static void wq_present_go_to_path(UIViewController *host, void (^openFolder)(NSS
 - (void)viewDidLoad
 {
     [super viewDidLoad];
+    [self registerForTraitChanges:@[UITraitUserInterfaceStyle.class] withAction:@selector(styleHero)];
     wq_prism_install_background(self);
     self.navigationItem.largeTitleDisplayMode = UINavigationItemLargeTitleDisplayModeAlways;
     self.navigationController.navigationBar.prefersLargeTitles = YES;
@@ -8853,11 +8854,6 @@ static void wq_present_go_to_path(UIViewController *host, void (^openFolder)(NSS
     [CATransaction commit];
 }
 
-- (void)traitCollectionDidChange:(UITraitCollection *)previous
-{
-    [super traitCollectionDidChange:previous];
-    if (previous.userInterfaceStyle != self.traitCollection.userInterfaceStyle) [self styleHero];
-}
 
 - (BOOL)hasWideHome
 {

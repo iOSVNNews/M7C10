@@ -1554,12 +1554,6 @@ WQPrismPalette *wq_prism_palette(BOOL dark)
     return self;
 }
 
-- (void)traitCollectionDidChange:(UITraitCollection *)previous
-{
-    [super traitCollectionDidChange:previous];
-    if (!previous) return;
-    if (previous.userInterfaceStyle != self.traitCollection.userInterfaceStyle) [self updateColors];
-}
 
 - (void)updateColors
 {
