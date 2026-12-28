@@ -24,6 +24,55 @@ func thrown<T>(_ body: () throws -> T) -> Error? {
     }
 }
 
+// MARK: Files picker search (local fixtures only)
+
+do {
+    let fm = FileManager.default
+    let scope = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+    let root = scope.appendingPathComponent("Picked", isDirectory: true)
+    let nested = root.appendingPathComponent("Invoices", isDirectory: true)
+    try fm.createDirectory(at: nested, withIntermediateDirectories: true)
+    defer { try? fm.removeItem(at: scope) }
+    check(try PickedFolderIndex.read(root).files.isEmpty, "an empty directory has no files")
+    let older = nested.appendingPathComponent("May.txt")
+    let newer = root.appendingPathComponent("April.txt")
+    let outside = scope.appendingPathComponent("Other.txt")
+    try Data("older and larger".utf8).write(to: older)
+    try fm.setAttributes([.modificationDate: Date(timeIntervalSince1970: 1_700_000_000)], ofItemAtPath: older.path)
+    try Data("new".utf8).write(to: newer)
+    try Data().write(to: outside)
+    try Data().write(to: root.appendingPathComponent(".hidden"))
+    try fm.createSymbolicLink(at: root.appendingPathComponent("alias.txt"), withDestinationURL: outside)
+    try fm.createSymbolicLink(at: root.appendingPathComponent("loop"), withDestinationURL: root)
+    let snapshot = try PickedFolderIndex.read(root)
+    check(snapshot.files.count == 2 && !snapshot.limited, "skip hidden files and links, including directory loops")
+    check(snapshot.files.filter { $0.matches("invoices/MAY") }.count == 1, "search names and relative paths")
+    check(snapshot.files.filter { $0.matches(".TXT") }.count == 2, "case-insensitive extensions")
+    check(snapshot.ordered(.name).first?.name == "April.txt", "sort names")
+    check(snapshot.ordered(.largest).first?.name == "May.txt", "sort bytes")
+    check(snapshot.ordered(.recent).first?.name == "April.txt", "sort dates")
+    check(try PickedFolderIndex.read(root, limit: 1).limited, "report partial results at the traversal limit")
+    check(thrown { try PickedFolderIndex.read(older) } != nil, "reject a non-directory selection")
+    if let item = snapshot.files.first(where: { $0.name == "May.txt" }) {
+        check(PickedFolderIndex.fileURL(for: item, in: root) != nil, "resolve an existing document")
+        try fm.removeItem(at: older)
+        check(PickedFolderIndex.fileURL(for: item, in: root) == nil, "reject a deleted document")
+        try fm.createSymbolicLink(at: older, withDestinationURL: outside)
+        check(PickedFolderIndex.fileURL(for: item, in: root) == nil, "reject a replaced document")
+
+        let moved = scope.appendingPathComponent("Moved", isDirectory: true)
+        try fm.removeItem(at: older)
+        try Data().write(to: older)
+        try fm.moveItem(at: root, to: moved)
+        try fm.createSymbolicLink(at: root, withDestinationURL: moved)
+        check(PickedFolderIndex.fileURL(for: item, in: root) == nil, "reject a folder replaced with a link")
+    } else {
+        check(false, "nested document is available for preview tests")
+    }
+} catch {
+    check(false, "Files picker tests threw \(error)")
+}
+
 // MARK: .3105 packages
 
 let replacement = Data("save data v2".utf8)

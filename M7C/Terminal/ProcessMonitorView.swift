@@ -19,6 +19,8 @@ struct ProcessMonitorView: View {
     @State private var selectedRow: ProcessRow?
     @State private var metricsDetail: String = ""
     @State private var metricsLoading = false
+    @State private var refreshID = UUID()
+    @State private var detailID = UUID()
 
     private var filtered: [ProcessRow] {
         let q = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
@@ -67,17 +69,20 @@ struct ProcessMonitorView: View {
                     Text(errorText).foregroundStyle(.secondary).font(.footnote)
                 }
             }
-            Section("\(L("Processes")) (\(filtered.count))") {
+            Section(processHeading) {
                 if loading && rows.isEmpty {
                     HStack(spacing: 10) {
                         ProgressView()
                         Text(L("Sampling running processes…"))
                     }
+                } else if filtered.isEmpty {
+                    Text(L("process.no_matches")).foregroundStyle(.secondary)
                 } else {
                     ForEach(filtered, id: \.pid) { row in
                         Button {
+                            metricsDetail = ""
+                            metricsLoading = true
                             selectedRow = row
-                            Task { await loadMetrics(pid: row.pid) }
                         } label: {
                             HStack {
                                 VStack(alignment: .leading, spacing: 2) {
@@ -130,6 +135,7 @@ struct ProcessMonitorView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding()
                 }
+                .task(id: item.row.pid) { await loadMetrics(pid: item.row.pid) }
                 .navigationTitle("\(item.row.name) (\(item.row.pid))")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
@@ -141,29 +147,43 @@ struct ProcessMonitorView: View {
         }
     }
 
+    private var processHeading: String {
+        if loading && rows.isEmpty { return L("Processes") }
+        let title = errorText == nil ? L("Processes") : L("process.visible")
+        return "\(title) (\(filtered.count))"
+    }
+
     private struct SelectedPID: Identifiable {
         let row: ProcessRow
         var id: Int32 { row.pid }
     }
 
     private func refresh(forceTrace: Bool) async {
+        let id = UUID()
+        refreshID = id
         loading = true
-        defer { loading = false }
-        errorText = nil
+        defer { if refreshID == id { loading = false } }
         async let agg = SystemProcessTools.aggregateMetrics()
         let snapshot = await SystemProcessTools.loadSnapshot(forceTrace: forceTrace)
-        aggregateText = await agg
+        let reading = await agg
+        guard refreshID == id, !Task.isCancelled else { return }
+        aggregateText = reading
         rows = snapshot.rows
         errorText = snapshot.notice
     }
 
     private func loadMetrics(pid: Int32) async {
+        let id = UUID()
+        detailID = id
         metricsLoading = true
-        defer { metricsLoading = false }
+        defer { if detailID == id { metricsLoading = false } }
         do {
-            metricsDetail = try await SystemProcessTools.metrics(pid: pid)
+            let text = try await SystemProcessTools.metrics(pid: pid)
+            guard detailID == id, !Task.isCancelled else { return }
+            metricsDetail = text
         } catch {
-            metricsDetail = error.localizedDescription
+            guard detailID == id, !Task.isCancelled else { return }
+            metricsDetail = L("process.detail_unavailable")
         }
     }
 }

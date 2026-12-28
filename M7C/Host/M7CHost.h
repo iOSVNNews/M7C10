@@ -32,6 +32,9 @@ NS_ASSUME_NONNULL_BEGIN
 + (UIViewController *)terminalController;
 // Live iOS process list and MetricMeasurement telemetry.
 + (UIViewController *)processesController;
+// Read-only tools using the Files picker and on-device status APIs.
++ (UIViewController *)pickedFolderController;
++ (UIViewController *)deviceSummaryController;
 // Register the user-initiated continued-processing task during app launch.
 + (void)registerPairingBackgroundTask;
 // What M7C10 is made of, with credits.

@@ -55,6 +55,13 @@ Trong M7C10, duyệt tới thư mục mà app đọc được, mở thư mục `
 
 ## Tính năng kỹ thuật chính
 
+### Tìm tệp và xem thông tin thiết bị
+
+- **Công cụ → Mở từ Tệp** cho phép chọn một thư mục trong ứng dụng Tệp. Tìm theo tên, đuôi tệp hoặc đường dẫn trong các thư mục con. Sắp xếp theo tên, ngày sửa hoặc kích thước, rồi chạm tệp để xem trước bằng Quick Look hoặc chạm nút chia sẻ để gửi bản sao. Mỗi lượt kiểm tra tối đa 10.000 mục và bỏ qua mục ẩn, gói ứng dụng, liên kết tượng trưng. Nút **Đóng thư mục** xóa danh sách khỏi màn hình và kết thúc phiên truy cập. Để tìm ngay trong thư mục đang duyệt ở M7C10, dùng lệnh tìm kiếm sẵn có trong menu thư mục.
+- **Công cụ → Thông tin thiết bị** hiển thị phiên bản hệ điều hành, số lõi CPU, RAM vật lý, lượng bộ nhớ M7C10 còn có thể cấp phát, pin, chế độ nguồn điện thấp, trạng thái nhiệt và dung lượng lưu trữ. Kéo xuống để làm mới. Trạng thái nhiệt do iOS cung cấp theo mức, không có số đo nhiệt độ cụ thể.
+
+Hai công cụ này dùng API công khai của iOS. Mục **Mở từ Tệp** không lưu dấu trang của thư mục đã chọn.
+
 ### Quản lý tệp & dữ liệu ứng dụng (`WQ*`)
 - **Duyệt vùng chứa & Thư mục (`main.m`, `WQAccess.m`, `WQApps.m`):** `App Data`, `App Groups`, `Extension Data`, `VPN Data`, `Internal Daemons`, `Mobile Home` (`/private/var/mobile`), `Media` (`/private/var/mobile/Media`), cùng `App Bundles` và `System Data` khi thiết bị hỗ trợ.
 - **Sao lưu & Ghi dữ liệu an toàn (`WQAccess.m`, `WQTrash.m`, `WQSQLiteSave.m`):** Sao lưu/khôi phục `App Data` và `App Groups`, dọn cache (`Cache Cleaner`), Thùng rác khôi phục tệp đã xóa (`Recently Deleted`), kiểm tra trùng khớp sau ghi bằng `fsync` + `fstat`.

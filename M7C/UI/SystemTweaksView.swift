@@ -31,6 +31,7 @@ struct SystemTweaksView: View {
     @State private var snapshot: MGDeviceSnapshot?
     @State private var gestaltError: String?
     @State private var configError: String?
+    @State private var readingStatus = true
 
     @State private var selectedSubtypeID: Int = 0
     @State private var customSubtypeText: String = ""
@@ -81,7 +82,7 @@ struct SystemTweaksView: View {
                         Color.black.opacity(0.45).ignoresSafeArea()
                         VStack(spacing: 12) {
                             ProgressView()
-                            Text(language.text("tweaks.working"))
+                            Text(language.text(readingStatus ? "tweaks.reading" : "tweaks.working"))
                                 .font(.m7c(.subheadline))
                                 .foregroundStyle(.primary)
                         }
@@ -134,16 +135,29 @@ struct SystemTweaksView: View {
         }
     }
 
-    private var usesHotdogBackend: Bool {
-        m7c_access_backend_name().lowercased().contains("hotd0g")
+    private var bothLoaded: Bool {
+        !readingStatus && snapshot != nil && configError == nil
+    }
+
+    // A missing or malformed file is not evidence of a permission failure.
+    nonisolated private static func statusKey(for error: Error, denied: String) -> String {
+        if let reason = error as? SystemTweaksError {
+            switch reason {
+            case .accessDenied: return denied
+            case .missingFile: return "tweaks.status.missing"
+            case .invalidPlist: return "tweaks.status.invalid"
+            default: break
+            }
+        }
+        return "tweaks.status.failed"
     }
 
     private var statusSection: some View {
         Section(language.text("tweaks.section.status")) {
             HStack(spacing: 12) {
                 AppRowIcon(
-                    systemName: snapshot != nil ? "checkmark.shield.fill" : "exclamationmark.triangle.fill",
-                    tint: snapshot != nil ? .green : .orange
+                    systemName: readingStatus ? "hourglass" : (bothLoaded ? "checkmark.shield.fill" : "exclamationmark.triangle.fill"),
+                    tint: bothLoaded ? .green : .orange
                 )
                 VStack(alignment: .leading, spacing: 2) {
                     Text(m7c_access_backend_name())
@@ -153,7 +167,9 @@ struct SystemTweaksView: View {
                         .foregroundStyle(AppTheme.textMuted)
                 }
             }
-            if let snapshot {
+            if readingStatus {
+                Text(language.text("tweaks.reading"))
+            } else if let snapshot {
                 HStack {
                     Text(language.text("tweaks.mg.cache_status"))
                         .font(.m7c(.subheadline))
@@ -162,8 +178,9 @@ struct SystemTweaksView: View {
                         .font(.caption.monospaced())
                         .foregroundStyle(AppTheme.textMuted)
                 }
-            } else if gestaltError != nil {
-                Text(usesHotdogBackend ? language.text("tweaks.systemgroup_hotdog_note") : (gestaltError ?? ""))
+            }
+            if !readingStatus && !bothLoaded {
+                Text(language.text("tweaks.status.limited"))
                     .font(.m7c(.footnote))
                     .foregroundStyle(.orange)
             }
@@ -172,12 +189,15 @@ struct SystemTweaksView: View {
             } label: {
                 Label(language.text("tweaks.reload"), systemImage: "arrow.clockwise")
             }
+            .disabled(isBusy || readingStatus)
         }
     }
 
     private var mobileGestaltSection: some View {
         Section {
-            if let snapshot {
+            if readingStatus {
+                ProgressView()
+            } else if let snapshot {
                 Picker(language.text("tweaks.mg.subtype"), selection: $selectedSubtypeID) {
                     ForEach(MGDeviceSubtypePreset.presets) { preset in
                         Text(preset.title).tag(preset.id)
@@ -261,14 +281,14 @@ struct SystemTweaksView: View {
                 }
                 .disabled(isBusy)
             } else {
-                Text(language.text("tweaks.mg.unavailable"))
+                Text(language.text(gestaltError ?? "tweaks.status.failed"))
                     .font(.m7c(.footnote))
                     .foregroundStyle(AppTheme.textMuted)
             }
         } header: {
             Text(language.text("tweaks.section.mobilegestalt"))
         } footer: {
-            if snapshot != nil {
+            if !readingStatus && snapshot != nil {
                 Text(language.text("tweaks.mg.footer"))
                     .font(.m7c(.footnote))
             }
@@ -277,8 +297,10 @@ struct SystemTweaksView: View {
 
     private var configTweaksSection: some View {
         Section {
-            if let configError {
-                Text(usesHotdogBackend ? language.text("tweaks.config.unavailable") : configError)
+            if readingStatus {
+                ProgressView()
+            } else if let configError {
+                Text(language.text(configError))
                     .font(.m7c(.footnote))
                     .foregroundStyle(AppTheme.textMuted)
             } else {
@@ -302,7 +324,7 @@ struct SystemTweaksView: View {
         } header: {
             Text(language.text("tweaks.section.config"))
         } footer: {
-            if configError == nil {
+            if !readingStatus && configError == nil {
                 Text(language.text("tweaks.config.footer"))
                     .font(.m7c(.footnote))
             }
@@ -326,6 +348,8 @@ struct SystemTweaksView: View {
     }
 
     private func loadAll() {
+        guard !isBusy else { return }
+        readingStatus = true
         isBusy = true
         DispatchQueue.global(qos: .userInitiated).async {
             var loadedSnap: MGDeviceSnapshot?
@@ -333,7 +357,7 @@ struct SystemTweaksView: View {
             do {
                 loadedSnap = try service.loadMobileGestalt()
             } catch {
-                loadedMGError = error.localizedDescription
+                loadedMGError = Self.statusKey(for: error, denied: "tweaks.mg.unavailable")
             }
 
             var loadedConfig: ConfigTweaksState?
@@ -341,7 +365,7 @@ struct SystemTweaksView: View {
             do {
                 loadedConfig = try service.loadConfigTweaks()
             } catch {
-                loadedCfgError = error.localizedDescription
+                loadedCfgError = Self.statusKey(for: error, denied: "tweaks.config.unavailable")
             }
 
             DispatchQueue.main.async {
@@ -349,6 +373,7 @@ struct SystemTweaksView: View {
                 snapshot = loadedSnap
                 gestaltError = loadedMGError
                 configError = loadedCfgError
+                readingStatus = false
                 if let snap = loadedSnap {
                     hydrateMobileGestalt(snap)
                 }
