@@ -167,6 +167,16 @@ public final class M7CHost: NSObject {
     }
 
     @MainActor
+    @objc public static func pickedFolderController() -> UIViewController {
+        host { close in PickedFolderView(onClose: close) }
+    }
+
+    @MainActor
+    @objc public static func deviceSummaryController() -> UIViewController {
+        host { close in DeviceSummaryView(onClose: close) }
+    }
+
+    @MainActor
     @objc public static func registerPairingBackgroundTask() {
         M7CPairingController.shared.registerBackgroundTask()
     }
