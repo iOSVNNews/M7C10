@@ -1701,7 +1701,7 @@
 "folder.choose" = "在“文件”中选择文件夹";
 "folder.forget" = "关闭文件夹";
 "folder.scanning" = "正在读取文件列表…";
-"folder.scope" = "搜索所选文件夹及其子文件夹。轻点文件即可预览。隐藏项目、程序包和符号链接将被跳过。";
+"folder.scope" = "搜索所选文件夹及其子文件夹。轻点文件即可预览。隐藏项目、程序包和符号链接将被跳过。 轻点共享按钮即可发送副本。";
 "folder.prompt" = "文件名、扩展名或路径";
 "folder.refresh" = "刷新";
 "folder.sort" = "排序方式";
@@ -1716,6 +1716,9 @@
 "folder.skipped" = "部分项目无法读取，结果可能不完整。";
 "folder.read_error" = "无法读取该文件夹，请在“文件”中重新选择。";
 "folder.preview_error" = "此文件不可用或快速查看不支持该格式。请尝试刷新列表。";
+"folder.share_file_for" = "共享 %@";
+"folder.share_error" = "此文件已不可用。请尝试刷新列表。";
+"device.app_memory_available" = "M7C10 可用内存";
 "device.cores" = "CPU 核心数";
 "device.memory" = "物理内存";
 "device.power" = "电池与温度";

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import SwiftUI
 import QuickLook
+import UIKit
 import UniformTypeIdentifiers
 
 // A scan keeps the grant alive even if cancellation races with dismissal.
@@ -40,6 +41,7 @@ struct PickedFolderView: View {
     @State private var order = PickedFolderIndex.Order.name
     @State private var pageSize = 100
     @State private var preview: URL?
+    @State private var shareEntry: PickedFolderIndex.Entry?
     @State private var problem: String?
     let onClose: () -> Void
 
@@ -97,6 +99,9 @@ struct PickedFolderView: View {
             }
             .onChange(of: query) { _, _ in pageSize = 100 }
             .quickLookPreview($preview)
+            .sheet(item: $shareEntry) { entry in
+                if let folder { PickedFolderShareSheet(folder: folder, entry: entry) }
+            }
             .alert(language.text(problem ?? "folder.read_error"), isPresented: Binding(
                 get: { problem != nil }, set: { if !$0 { problem = nil } }
             )) {
@@ -124,34 +129,32 @@ struct PickedFolderView: View {
                     .foregroundStyle(.secondary)
             }
             ForEach(matches.prefix(pageSize)) { entry in
-                Button {
-                    guard let folder, let url = PickedFolderIndex.previewURL(for: entry, in: folder.url),
-                          QLPreviewController.canPreview(url as NSURL) else {
-                        problem = "folder.preview_error"
-                        return
-                    }
-                    preview = url
-                } label: {
-                    HStack(spacing: 12) {
-                        AppRowIcon(systemName: "doc.text.magnifyingglass", tint: .cyan)
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(entry.name).font(.m7c(.body).weight(.semibold)).foregroundStyle(.primary)
-                            if entry.path != entry.name {
-                                Text(entry.path).lineLimit(2).truncationMode(.middle)
-                            }
-                            HStack {
-                                if let bytes = entry.bytes {
-                                    Text(ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file))
-                                }
-                                if let modified = entry.modified {
-                                    Text(modified.formatted(date: .abbreviated, time: .shortened))
-                                }
-                            }
+                HStack {
+                    Button {
+                        guard let folder, let url = PickedFolderIndex.fileURL(for: entry, in: folder.url),
+                              QLPreviewController.canPreview(url as NSURL) else {
+                            problem = "folder.preview_error"
+                            return
                         }
-                        .font(.m7c(.caption))
-                        .foregroundStyle(.secondary)
+                        preview = url
+                    } label: {
+                        fileRow(entry)
                     }
-                }.buttonStyle(.plain)
+                    Button {
+                        guard let folder, PickedFolderIndex.fileURL(for: entry, in: folder.url) != nil else {
+                            problem = "folder.share_error"
+                            return
+                        }
+                        shareEntry = entry
+                    } label: {
+                        Image(systemName: "square.and.arrow.up")
+                            .foregroundStyle(AppTheme.accent)
+                            .frame(minWidth: 44, minHeight: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .accessibilityLabel(language.text("folder.share_file_for", entry.name))
+                }
+                .buttonStyle(.plain)
             }
             if matches.count > pageSize {
                 Button(language.text("folder.more")) { pageSize += 100 }
@@ -161,7 +164,32 @@ struct PickedFolderView: View {
         }
     }
 
+    private func fileRow(_ entry: PickedFolderIndex.Entry) -> some View {
+        HStack(spacing: 12) {
+            AppRowIcon(systemName: "doc.text.magnifyingglass", tint: .cyan)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(entry.name).font(.m7c(.body).weight(.semibold)).foregroundStyle(.primary)
+                if entry.path != entry.name {
+                    Text(entry.path).lineLimit(2).truncationMode(.middle)
+                }
+                HStack {
+                    if let bytes = entry.bytes {
+                        Text(ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file))
+                    }
+                    if let modified = entry.modified {
+                        Text(modified.formatted(date: .abbreviated, time: .shortened))
+                    }
+                }
+            }
+            .font(.m7c(.caption))
+            .foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
+    }
+
     private func clear() {
+        shareEntry = nil
         folder = nil
         scanID = UUID()
         index = nil
@@ -199,4 +227,28 @@ struct PickedFolderView: View {
             problem = "folder.read_error"
         }
     }
+}
+
+private struct PickedFolderShareSheet: UIViewControllerRepresentable {
+    let folder: PickedFolder
+    let entry: PickedFolderIndex.Entry
+
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        let provider = NSItemProvider()
+        provider.suggestedName = entry.name
+        let type = UTType(filenameExtension: entry.url.pathExtension, conformingTo: .data) ?? .data
+        provider.registerFileRepresentation(for: type, openInPlace: false) { [folder, entry] complete in
+            // Keep the picker grant alive and resolve the file again when iOS requests the copy.
+            guard let url = PickedFolderIndex.fileURL(for: entry, in: folder.url) else {
+                complete(nil, false, CocoaError(.fileNoSuchFile))
+                return nil
+            }
+            complete(url, true, nil)
+            return nil
+        }
+        let configuration = UIActivityItemsConfiguration(itemProviders: [provider])
+        return UIActivityViewController(activityItemsConfiguration: configuration)
+    }
+
+    func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
 }

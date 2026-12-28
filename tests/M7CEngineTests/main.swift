@@ -54,11 +54,18 @@ do {
     check(try PickedFolderIndex.read(root, limit: 1).limited, "report partial results at the traversal limit")
     check(thrown { try PickedFolderIndex.read(older) } != nil, "reject a non-directory selection")
     if let item = snapshot.files.first(where: { $0.name == "May.txt" }) {
-        check(PickedFolderIndex.previewURL(for: item, in: root) != nil, "preview an existing document")
+        check(PickedFolderIndex.fileURL(for: item, in: root) != nil, "resolve an existing document")
         try fm.removeItem(at: older)
-        check(PickedFolderIndex.previewURL(for: item, in: root) == nil, "reject a deleted document")
+        check(PickedFolderIndex.fileURL(for: item, in: root) == nil, "reject a deleted document")
         try fm.createSymbolicLink(at: older, withDestinationURL: outside)
-        check(PickedFolderIndex.previewURL(for: item, in: root) == nil, "reject a replaced document")
+        check(PickedFolderIndex.fileURL(for: item, in: root) == nil, "reject a replaced document")
+
+        let moved = scope.appendingPathComponent("Moved", isDirectory: true)
+        try fm.removeItem(at: older)
+        try Data().write(to: older)
+        try fm.moveItem(at: root, to: moved)
+        try fm.createSymbolicLink(at: root, withDestinationURL: moved)
+        check(PickedFolderIndex.fileURL(for: item, in: root) == nil, "reject a folder replaced with a link")
     } else {
         check(false, "nested document is available for preview tests")
     }

@@ -91,11 +91,13 @@ struct PickedFolderIndex: Sendable {
         return result
     }
 
-    // Recheck when opening a result. A file or one of its parents may have
-    // been replaced with a link after the directory was listed.
-    static func previewURL(for entry: Entry, in root: URL) -> URL? {
-        let candidate = root.appendingPathComponent(entry.path).standardizedFileURL
-        guard candidate.pathComponents == entry.url.standardizedFileURL.pathComponents,
+    // Recheck before preview or sharing in case the selection has changed on disk.
+    static func fileURL(for entry: Entry, in root: URL) -> URL? {
+        let directory = URL(fileURLWithPath: root.path, isDirectory: true)
+        let candidate = directory.appendingPathComponent(entry.path).standardizedFileURL
+        guard let folder = try? directory.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey]),
+              folder.isDirectory == true, folder.isSymbolicLink != true,
+              candidate.pathComponents == entry.url.standardizedFileURL.pathComponents,
               candidate.pathComponents.starts(with: root.standardizedFileURL.pathComponents),
               candidate.resolvingSymlinksInPath().pathComponents ==
                 root.resolvingSymlinksInPath().appendingPathComponent(entry.path).standardizedFileURL.pathComponents,

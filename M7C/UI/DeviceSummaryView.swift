@@ -12,6 +12,7 @@ struct DeviceSummaryView: View {
     @State private var charging: UIDevice.BatteryState = .unknown
     @State private var thermal: ProcessInfo.ThermalState = .nominal
     @State private var lowPower = false
+    @State private var availableMemory: Int64?
     @State private var capacity: (free: Int64, total: Int64)?
     let onClose: () -> Void
 
@@ -50,6 +51,10 @@ struct DeviceSummaryView: View {
                     LabeledContent(language.text("device.cores"), value: "\(ProcessInfo.processInfo.processorCount)")
                     LabeledContent(language.text("device.memory"),
                                    value: bytes(Int64(clamping: ProcessInfo.processInfo.physicalMemory), .memory))
+                    LabeledContent(
+                        language.text("device.app_memory_available"),
+                        value: availableMemory.map { bytes($0, .memory) } ?? language.text("device.unknown")
+                    )
                 }
                 Section(language.text("device.power")) {
                     if let level {
@@ -135,6 +140,7 @@ struct DeviceSummaryView: View {
 
     private func refresh() {
         readPower()
+        availableMemory = Int64(clamping: os_proc_available_memory())
         let info = try? FileManager.default.attributesOfFileSystem(forPath: NSHomeDirectory())
         if let free = (info?[.systemFreeSize] as? NSNumber)?.int64Value,
            let total = (info?[.systemSize] as? NSNumber)?.int64Value,

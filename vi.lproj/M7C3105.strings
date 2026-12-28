@@ -699,7 +699,7 @@
 "folder.choose" = "Chọn thư mục trong Tệp";
 "folder.forget" = "Đóng thư mục";
 "folder.scanning" = "Đang đọc danh sách tệp…";
-"folder.scope" = "Tìm trong thư mục đã chọn và các thư mục con. Chạm vào tệp để xem trước. Ứng dụng bỏ qua mục ẩn, gói ứng dụng và liên kết tượng trưng.";
+"folder.scope" = "Tìm trong thư mục đã chọn và các thư mục con. Chạm vào tệp để xem trước. Ứng dụng bỏ qua mục ẩn, gói ứng dụng và liên kết tượng trưng. Chạm nút chia sẻ để gửi bản sao.";
 "folder.prompt" = "Tên, đuôi tệp hoặc đường dẫn";
 "folder.refresh" = "Làm mới";
 "folder.sort" = "Sắp xếp theo";
@@ -714,6 +714,9 @@
 "folder.skipped" = "Một số mục không đọc được. Kết quả có thể chưa đầy đủ.";
 "folder.read_error" = "Không đọc được thư mục. Vui lòng chọn lại trong Tệp.";
 "folder.preview_error" = "Tệp không còn khả dụng hoặc Quick Look không hỗ trợ định dạng này. Hãy thử làm mới danh sách.";
+"folder.share_file_for" = "Chia sẻ %@";
+"folder.share_error" = "Tệp không còn khả dụng. Hãy thử làm mới danh sách.";
+"device.app_memory_available" = "Bộ nhớ M7C10 còn có thể dùng";
 "device.cores" = "Số lõi CPU";
 "device.memory" = "RAM vật lý";
 "device.power" = "Pin và tình trạng nhiệt";

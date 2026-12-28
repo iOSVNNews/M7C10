@@ -7,3 +7,4 @@
 #import "Host/FastProcessList.h"
 #import "Host/ProcessMetricSampler.h"
 #import "Host/TraceCapture.h"
+#include <os/proc.h>

@@ -666,7 +666,7 @@
 "folder.choose" = "Choose a folder in Files";
 "folder.forget" = "Close folder";
 "folder.scanning" = "Reading file names…";
-"folder.scope" = "Search the selected folder and its subfolders. Tap a file to preview it. Hidden items, packages and symbolic links are skipped.";
+"folder.scope" = "Search the selected folder and its subfolders. Tap a file to preview it. Hidden items, packages and symbolic links are skipped. Tap the share button to send a copy.";
 "folder.prompt" = "Name, extension or path";
 "folder.refresh" = "Refresh";
 "folder.sort" = "Sort by";
@@ -681,6 +681,9 @@
 "folder.skipped" = "Some items could not be read. Results may be incomplete.";
 "folder.read_error" = "Could not read this folder. Choose it again in Files.";
 "folder.preview_error" = "This file is unavailable or Quick Look cannot preview it. Try refreshing the list.";
+"folder.share_file_for" = "Share %@";
+"folder.share_error" = "This file is unavailable. Try refreshing the list.";
+"device.app_memory_available" = "Memory available to M7C10";
 "device.cores" = "CPU cores";
 "device.memory" = "Physical memory";
 "device.power" = "Battery and temperature";
