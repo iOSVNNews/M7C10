@@ -1694,8 +1694,8 @@
 "TOKEN_CLEARED" = "已清除导入的 Token。";
 "m7c.tool.terminal" = "终端 (Shell)";
 "m7c.tool.terminal_meta" = "交互命令 · POSIX 文件工具";
-"m7c.tool.folder" = "查找文件";
-"m7c.tool.folder_meta" = "子文件夹 · 预览";
+"m7c.tool.folder" = "从“文件”打开";
+"m7c.tool.folder_meta" = "搜索 · 快速查看";
 "m7c.tool.device" = "设备信息";
 "m7c.tool.device_meta" = "电池 · 内存 · 存储";
 "folder.choose" = "在“文件”中选择文件夹";

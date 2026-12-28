@@ -8930,7 +8930,7 @@ static void wq_present_go_to_path(UIViewController *host, void (^openFolder)(NSS
         @[@"m7c.tool.toolbox", @"wrench.and.screwdriver.fill", @"sky", @"m7c.tool.toolbox_meta"],
         @[@"m7c.tool.terminal", @"terminal.fill", @"mint", @"m7c.tool.terminal_meta"],
         @[@"m7c.tool.processes", @"waveform.path.ecg", @"indigo", @"m7c.tool.processes_meta"],
-        @[@"m7c.tool.folder", @"folder.badge.magnifyingglass", @"sky", @"m7c.tool.folder_meta"],
+        @[@"m7c.tool.folder", @"doc.text.magnifyingglass", @"sky", @"m7c.tool.folder_meta"],
         @[@"m7c.tool.device", @"gauge.with.dots.needle.50percent", @"mint", @"m7c.tool.device_meta"],
     ];
     for (NSUInteger i = 0; i < tools.count; i++) {
@@ -10699,7 +10699,7 @@ static void wq_setup_hotdog_carrier(UIViewController *host, UIView *source, void
                            @[@"m7c.tool.toolbox", @"wrench.and.screwdriver.fill"],
                            @[@"m7c.tool.terminal", @"terminal.fill"],
                            @[@"m7c.tool.processes", @"waveform.path.ecg"],
-                           @[@"m7c.tool.folder", @"folder.badge.magnifyingglass"],
+                           @[@"m7c.tool.folder", @"doc.text.magnifyingglass"],
                            @[@"m7c.tool.device", @"gauge.with.dots.needle.50percent"],
                            @[@"m7c.about.title", @"info.circle"]];
         c.text = m7c_tool_title(tools[(NSUInteger)indexPath.row][0]);

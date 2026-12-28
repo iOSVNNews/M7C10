@@ -692,8 +692,8 @@
 "TOKEN_CLEARED" = "Imported tokens cleared.";
 "m7c.tool.terminal" = "Terminal";
 "m7c.tool.terminal_meta" = "Shell · Lệnh hệ thống";
-"m7c.tool.folder" = "Tìm tệp";
-"m7c.tool.folder_meta" = "Thư mục con · Xem trước";
+"m7c.tool.folder" = "Mở từ Tệp";
+"m7c.tool.folder_meta" = "Tìm kiếm · Xem trước";
 "m7c.tool.device" = "Thông tin thiết bị";
 "m7c.tool.device_meta" = "Pin · RAM · Dung lượng";
 "folder.choose" = "Chọn thư mục trong Tệp";
@@ -706,7 +706,7 @@
 "folder.by_name" = "Tên";
 "folder.by_date" = "Mới nhất";
 "folder.by_size" = "Lớn nhất";
-"folder.results" = "Số tệp tìm thấy  %ld";
+"folder.results" = "Kết quả (%ld)";
 "folder.empty" = "Không có tệp nào hiển thị trong thư mục này.";
 "folder.no_matches" = "Không có tệp nào khớp với từ khóa.";
 "folder.more" = "Xem thêm tệp";

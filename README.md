@@ -55,12 +55,12 @@ In M7C10, browse to a folder the app can read and open the `.bundle` directory. 
 
 ## Key Modules & Capabilities
 
-### Find Files and Device Info
+### Open from Files and Device Info
 
-- **Tools → Find Files** opens the iOS folder picker. Search names, extensions and relative paths across subfolders. Sort by name, modification date or size, then tap a file for Quick Look. A scan checks up to 10,000 items and skips hidden files, packages and symbolic links. **Close folder** clears the results and ends the access session.
+- **Tools → Open from Files** opens the iOS folder picker. Search names, extensions and relative paths across subfolders. Sort by name, modification date or size, then tap a file for Quick Look. A scan checks up to 10,000 items and skips hidden files, packages and symbolic links. **Close folder** clears the results and ends the access session. To search a folder already open in M7C10, use **Search Inside Folders** in its menu.
 - **Tools → Device Info** shows OS version, CPU core count, physical memory, battery status, Low Power Mode, thermal state and storage. Pull to refresh. iOS reports thermal state as a category.
 
-Both tools use public iOS APIs. Find Files keeps no persistent folder bookmark.
+Both tools use public iOS APIs. **Open from Files** keeps no persistent folder bookmark.
 
 ### Core File & Container Manager (`WQ*`)
 - **Container & Root Browser (`main.m`, `WQAccess.m`, `WQApps.m`):** Browse `App Data`, `App Groups`, `Extension Data`, `VPN Data`, `Internal Daemons`, `Mobile Home` (`/private/var/mobile`), `Media` (`/private/var/mobile/Media`), plus `App Bundles` and `System Data` when reachable. Includes synthesized child fallback in `Mobile Home` if parent `opendir` is sandbox-denied while sub-roots are accessible.

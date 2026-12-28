@@ -659,8 +659,8 @@
 "TOKEN_CLEARED" = "Imported tokens cleared.";
 "m7c.tool.terminal" = "Terminal";
 "m7c.tool.terminal_meta" = "Jailed Shell · POSIX";
-"m7c.tool.folder" = "Find Files";
-"m7c.tool.folder_meta" = "Subfolders · Preview";
+"m7c.tool.folder" = "Open from Files";
+"m7c.tool.folder_meta" = "Search · Quick Look";
 "m7c.tool.device" = "Device Info";
 "m7c.tool.device_meta" = "Battery · RAM · Storage";
 "folder.choose" = "Choose a folder in Files";
@@ -673,7 +673,7 @@
 "folder.by_name" = "Name";
 "folder.by_date" = "Newest";
 "folder.by_size" = "Largest";
-"folder.results" = "Files found  %ld";
+"folder.results" = "Results (%ld)";
 "folder.empty" = "No visible files in this folder.";
 "folder.no_matches" = "No files match this search.";
 "folder.more" = "Show more files";
